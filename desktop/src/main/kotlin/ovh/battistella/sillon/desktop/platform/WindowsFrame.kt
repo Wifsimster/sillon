@@ -39,7 +39,10 @@ object WindowsFrame {
     private const val WM_NCCALCSIZE = 0x0083
     private const val WM_NCHITTEST = 0x0084
     private const val WM_NCACTIVATE = 0x0086
+    private const val WM_CREATE = 0x0001
+    private const val WM_PARENTNOTIFY = 0x0210
 
+    private const val HTTRANSPARENT = -1
     private const val HTCLIENT = 1
     private const val HTCAPTION = 2
     private const val HTLEFT = 10
@@ -83,6 +86,9 @@ object WindowsFrame {
             val procedure = FrameProcedure(api, original, captions)
             procedures[windowHandle] = procedure
             user32.SetWindowLongPtr(hwnd, GWLP_WNDPROC, CallbackReference.getFunctionPointer(procedure))
+            val children = mutableListOf<WinDef.HWND>()
+            user32.EnumChildWindows(hwnd, { child, _ -> children += child; true }, null)
+            children.forEach { hookChild(api, hwnd, it, captions) }
             val style = user32.GetWindowLongPtr(hwnd, GWL_STYLE).toLong().toInt()
             user32.SetWindowLongPtr(hwnd, GWL_STYLE, Pointer(((style and WS_POPUP.inv()) or FRAME_STYLES).toLong() and 0xFFFFFFFFL))
             user32.SetWindowPos(
@@ -91,6 +97,42 @@ object WindowsFrame {
             )
             true
         }.getOrDefault(false)
+    }
+
+    private fun hookChild(api: User32Extra, frame: WinDef.HWND, child: WinDef.HWND, captions: CaptionAreas) {
+        val key = Pointer.nativeValue(child.pointer)
+        if (key == 0L || procedures.containsKey(key)) return
+        runCatching {
+            val user32 = User32.INSTANCE
+            val original = Pointer(user32.GetWindowLongPtr(child, GWLP_WNDPROC).toLong())
+            val procedure = ChildProcedure(api, frame, original, captions)
+            procedures[key] = procedure
+            user32.SetWindowLongPtr(child, GWLP_WNDPROC, CallbackReference.getFunctionPointer(procedure))
+        }
+    }
+
+    private fun nonClientAt(api: User32Extra, frame: WinDef.HWND, captions: CaptionAreas, lParam: WinDef.LPARAM): Int {
+        val raw = lParam.toLong()
+        val screenX = (raw and 0xFFFF).toShort().toInt()
+        val screenY = ((raw shr 16) and 0xFFFF).toShort().toInt()
+        if (!api.IsZoomed(frame)) {
+            val bounds = WinDef.RECT()
+            if (User32.INSTANCE.GetWindowRect(frame, bounds)) {
+                val dpi = runCatching { api.GetDpiForWindow(frame) }.getOrDefault(DEFAULT_DPI).takeIf { it > 0 } ?: DEFAULT_DPI
+                val border = RESIZE_BORDER_DP * dpi / DEFAULT_DPI
+                val edge = edgeAt(screenX - bounds.left, screenY - bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, border)
+                if (edge != HTCLIENT) return edge
+            }
+        }
+        val point = WinDef.POINT(screenX, screenY)
+        if (api.ScreenToClient(frame, point) && captions.contains(point.x, point.y)) return HTCAPTION
+        return HTCLIENT
+    }
+
+    private fun onParentNotify(api: User32Extra, frame: WinDef.HWND, captions: CaptionAreas, wParam: WinDef.WPARAM, lParam: WinDef.LPARAM) {
+        if ((wParam.toLong() and 0xFFFF).toInt() != WM_CREATE) return
+        val child = lParam.toLong().takeIf { it != 0L } ?: return
+        hookChild(api, frame, WinDef.HWND(Pointer(child)), captions)
     }
 
     /** Which resize edge, if any, a point in window coordinates sits on. */
@@ -123,6 +165,10 @@ object WindowsFrame {
                     WM_NCCALCSIZE -> calcSize(hwnd, wParam, lParam)
                     WM_NCHITTEST -> hitTest(hwnd, message, wParam, lParam)
                     WM_NCACTIVATE -> forward(hwnd, message, wParam, WinDef.LPARAM(-1))
+                    WM_PARENTNOTIFY -> {
+                        onParentNotify(api, hwnd, captions, wParam, lParam)
+                        forward(hwnd, message, wParam, lParam)
+                    }
                     else -> forward(hwnd, message, wParam, lParam)
                 }
             } catch (_: Throwable) {
@@ -153,21 +199,37 @@ object WindowsFrame {
         private fun hitTest(hwnd: WinDef.HWND, message: Int, wParam: WinDef.WPARAM, lParam: WinDef.LPARAM): WinDef.LRESULT {
             val inner = forward(hwnd, message, wParam, lParam)
             if (inner.toInt() != HTCLIENT) return inner
-            val raw = lParam.toLong()
-            val screenX = (raw and 0xFFFF).toShort().toInt()
-            val screenY = ((raw shr 16) and 0xFFFF).toShort().toInt()
-            if (!api.IsZoomed(hwnd)) {
-                val bounds = WinDef.RECT()
-                if (User32.INSTANCE.GetWindowRect(hwnd, bounds)) {
-                    val dpi = runCatching { api.GetDpiForWindow(hwnd) }.getOrDefault(DEFAULT_DPI).takeIf { it > 0 } ?: DEFAULT_DPI
-                    val border = RESIZE_BORDER_DP * dpi / DEFAULT_DPI
-                    val edge = edgeAt(screenX - bounds.left, screenY - bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, border)
-                    if (edge != HTCLIENT) return WinDef.LRESULT(edge.toLong())
-                }
-            }
-            val point = WinDef.POINT(screenX, screenY)
-            if (api.ScreenToClient(hwnd, point) && captions.contains(point.x, point.y)) return WinDef.LRESULT(HTCAPTION.toLong())
-            return inner
+            val area = nonClientAt(api, hwnd, captions, lParam)
+            return if (area != HTCLIENT) WinDef.LRESULT(area.toLong()) else inner
         }
+    }
+
+    private class ChildProcedure(
+        private val api: User32Extra,
+        private val frame: WinDef.HWND,
+        private val original: Pointer,
+        private val captions: CaptionAreas,
+    ) : WinUser.WindowProc {
+        override fun callback(hwnd: WinDef.HWND, message: Int, wParam: WinDef.WPARAM, lParam: WinDef.LPARAM): WinDef.LRESULT =
+            try {
+                when (message) {
+                    WM_NCHITTEST ->
+                        if (nonClientAt(api, frame, captions, lParam) != HTCLIENT) {
+                            WinDef.LRESULT(HTTRANSPARENT.toLong())
+                        } else {
+                            forward(hwnd, message, wParam, lParam)
+                        }
+                    WM_PARENTNOTIFY -> {
+                        onParentNotify(api, frame, captions, wParam, lParam)
+                        forward(hwnd, message, wParam, lParam)
+                    }
+                    else -> forward(hwnd, message, wParam, lParam)
+                }
+            } catch (_: Throwable) {
+                forward(hwnd, message, wParam, lParam)
+            }
+
+        private fun forward(hwnd: WinDef.HWND, message: Int, wParam: WinDef.WPARAM, lParam: WinDef.LPARAM): WinDef.LRESULT =
+            User32.INSTANCE.CallWindowProc(original, hwnd, message, wParam, lParam)
     }
 }
