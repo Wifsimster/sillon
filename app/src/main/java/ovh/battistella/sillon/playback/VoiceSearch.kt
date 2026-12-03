@@ -28,7 +28,7 @@ data class VoiceRequest(
                 artist = field(MediaStore.EXTRA_MEDIA_ARTIST),
                 album = field(MediaStore.EXTRA_MEDIA_ALBUM),
                 title = field(MediaStore.EXTRA_MEDIA_TITLE),
-                playlist = field(MediaStore.EXTRA_MEDIA_PLAYLIST),
+                playlist = field(EXTRA_PLAYLIST),
                 genre = field(MediaStore.EXTRA_MEDIA_GENRE),
             )
             return request.splitBy()
@@ -45,6 +45,9 @@ data class VoiceRequest(
 
 private val BY = Regex("\\s+by\\s+", RegexOption.IGNORE_CASE)
 
+const val EXTRA_PLAYLIST = "android.intent.extra.playlist"
+const val PLAYLIST_CONTENT_TYPE = "vnd.android.cursor.item/playlist"
+
 enum class VoiceFocus {
     Any, Artist, Album, Track, Playlist, Genre;
 
@@ -53,7 +56,7 @@ enum class VoiceFocus {
             MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE -> Artist
             MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE -> Album
             MediaStore.Audio.Media.ENTRY_CONTENT_TYPE -> Track
-            MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE -> Playlist
+            PLAYLIST_CONTENT_TYPE -> Playlist
             MediaStore.Audio.Genres.ENTRY_CONTENT_TYPE -> Genre
             else -> Any
         }

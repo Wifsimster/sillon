@@ -113,7 +113,7 @@ class VoiceSearchTest {
     fun `a playlist request is matched on the playlists`() {
         val request = VoiceRequest.from(
             "road trip",
-            extras(MediaStore.EXTRA_MEDIA_FOCUS to MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE),
+            extras(MediaStore.EXTRA_MEDIA_FOCUS to PLAYLIST_CONTENT_TYPE),
         )
         val playlists = listOf(
             PlexMetadata(ratingKey = "p1", type = "playlist", title = "Morning"),
