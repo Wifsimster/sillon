@@ -54,8 +54,9 @@ go, with no ads, no tracking and no subscription.
   popularity bars to spot an album's hits, and **My 5 stars**: one tap shuffles
   every track you love.
 - 🚗 **In the car.** Android Auto: browse your library with its covers on the
-  dashboard, pick up where you stopped from the resume card, or say
-  *"play … on Sillon"*.
+  dashboard, pick up where you stopped from the resume card, search from the
+  dashboard, or say *"play … on Sillon"*: an artist, an album, a song by an
+  artist, a playlist, or just *"play music"* to pick up or shuffle.
 - 💾 **Offline.** Download albums and playlists, Wi-Fi only by default, and
   listen with no connection at all.
 - 🎚️ **Even volume.** Loudness levelling with the gains your server measured
