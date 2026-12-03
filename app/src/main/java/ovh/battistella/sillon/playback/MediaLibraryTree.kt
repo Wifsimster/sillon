@@ -85,9 +85,8 @@ class MediaLibraryTree @Inject constructor(
     @OptIn(UnstableApi::class)
     suspend fun resolve(items: List<MediaItem>, startIndex: Int, startPositionMs: Long): MediaItemsWithStartPosition {
         val single = items.singleOrNull()
-        val query = single?.requestMetadata?.searchQuery
-        if (single != null && single.localConfiguration == null && !query.isNullOrBlank()) {
-            return MediaItemsWithStartPosition(searchTracks(query), 0, C.TIME_UNSET)
+        if (single != null && isVoiceRequest(single)) {
+            return voice(VoiceRequest.from(single.requestMetadata.searchQuery, single.requestMetadata.extras))
         }
         val node = single?.let { BrowseIds.parse(it.mediaId) }
         if (node == BrowseNode.Resume) return resumption()
@@ -213,16 +212,68 @@ class MediaLibraryTree @Inject constructor(
         else -> emptyList()
     }
 
-    private suspend fun searchTracks(query: String): List<MediaItem> {
-        val section = repository.currentMusicSection() ?: return emptyList()
-        val hubs = repository.search(section.key, query)
-        val tracks = hubs.filter { it.type == "track" }.flatMap { it.metadata }
-        if (tracks.isNotEmpty()) return playable(tracks)
-        val album = hubs.firstOrNull { it.type == "album" }?.metadata?.firstOrNull()
-            ?: hubs.firstOrNull { it.type == "artist" }?.metadata?.firstOrNull()
-                ?.let { artist -> repository.albumsOf(artist.ratingKey).firstOrNull() }
-            ?: return emptyList()
-        return playable(repository.tracksOf(album.ratingKey))
+    private fun isVoiceRequest(item: MediaItem): Boolean =
+        item.localConfiguration == null &&
+            item.requestMetadata.mediaUri == null &&
+            (item.requestMetadata.searchQuery != null || item.mediaId.isBlank())
+
+    @OptIn(UnstableApi::class)
+    private suspend fun voice(request: VoiceRequest): MediaItemsWithStartPosition {
+        if (request.isEmpty) {
+            val resumed = resumption()
+            if (resumed.mediaItems.isNotEmpty()) return resumed
+            return MediaItemsWithStartPosition(playable(repository.libraryShuffleTracks()), 0, C.TIME_UNSET)
+        }
+        val pick = if (VoiceSearch.wantsPlaylist(request)) {
+            VoiceSearch.playlist(request, repository.playlists())
+        } else {
+            val section = repository.currentMusicSection()
+                ?: return MediaItemsWithStartPosition(emptyList(), 0, C.TIME_UNSET)
+            VoiceSearch.pick(request, repository.search(section.key, VoiceSearch.term(request)))
+        }
+        val tracks = when (pick) {
+            is VoicePick.Artist -> repository.artistRadioTracks(pick.key)
+                .ifEmpty { repository.albumsOf(pick.key).firstOrNull()?.let { repository.tracksOf(it.ratingKey) }.orEmpty() }
+            is VoicePick.Album -> repository.tracksOf(pick.key)
+            is VoicePick.Playlist -> repository.playlistItems(pick.key)
+            is VoicePick.Tracks -> pick.tracks
+            VoicePick.None -> emptyList()
+        }
+        return MediaItemsWithStartPosition(playable(tracks), 0, C.TIME_UNSET)
+    }
+
+    suspend fun search(query: String): List<MediaItem> {
+        if (query.isBlank()) return emptyList()
+        val scope = runCatching { repository.endpoint().uri }.getOrDefault("") + "|" + repository.musicSectionKey.first()
+        return cached("$scope|search|${VoiceSearch.normalize(query)}") {
+            val section = repository.currentMusicSection() ?: return@cached emptyList()
+            val hubs = repository.search(section.key, query.trim())
+            fun of(type: String) = hubs.filter { it.type == type }.flatMap { it.metadata }
+            val artists = of("artist").map { grouped(folderFor(BrowseNode.Artist(it.ratingKey), it), R.string.library_artists) }
+            val albums = of("album").map { grouped(folderFor(BrowseNode.Album(it.ratingKey), it), R.string.library_albums) }
+            val tracks = of("track").map { track ->
+                val item = track.parentRatingKey?.takeIf { it.isNotBlank() }
+                    ?.let { trackItem(BrowseNode.Album(it), track) }
+                    ?: looseTrack(track)
+                grouped(item, R.string.library_tracks)
+            }
+            tracks + albums + artists
+        }
+    }
+
+    private fun looseTrack(track: PlexMetadata): MediaItem {
+        val item = trackItem(BrowseNode.Album(""), track)
+        return item.buildUpon().setMediaId(track.ratingKey).build()
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun grouped(item: MediaItem, group: Int): MediaItem {
+        val extras = Bundle().apply {
+            putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, context.getString(group))
+        }
+        return item.buildUpon()
+            .setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(extras).build())
+            .build()
     }
 
     private suspend fun playable(tracks: List<PlexMetadata>): List<MediaItem> =

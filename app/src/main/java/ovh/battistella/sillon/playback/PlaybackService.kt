@@ -592,6 +592,49 @@ class PlaybackService : MediaLibraryService() {
             )
         }
 
+        @OptIn(UnstableApi::class)
+        override fun onSearch(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> = scope.future {
+            if (!libraryTree.isCallerTrusted(browser)) {
+                return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            }
+            val found = runCatching { libraryTree.search(query) }.getOrElse {
+                Log.w(TAG, "onSearch failed", it)
+                emptyList()
+            }
+            session.notifySearchResultChanged(browser, query, found.size, params)
+            LibraryResult.ofVoid()
+        }
+
+        @OptIn(UnstableApi::class)
+        override fun onGetSearchResult(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+            if (!libraryTree.isCallerTrusted(browser)) {
+                return@future LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)
+            }
+            runCatching { libraryTree.search(query) }.fold(
+                onSuccess = { all ->
+                    val items = if (pageSize <= 0 || pageSize == Int.MAX_VALUE) all else all.drop(page * pageSize).take(pageSize)
+                    grantArtwork(browser, items)
+                    LibraryResult.ofItemList(ImmutableList.copyOf(items), params)
+                },
+                onFailure = {
+                    Log.w(TAG, "onGetSearchResult failed", it)
+                    LibraryResult.ofError(SessionError.ERROR_IO)
+                },
+            )
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
