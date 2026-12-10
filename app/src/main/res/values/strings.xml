@@ -342,7 +342,9 @@
     <string name="rating_clear">Clear the rating</string>
     <string name="rating_love">Rate 5 stars</string>
     <string name="rating_love_undo">Remove the 5 stars</string>
-    <string name="rating_dislike">Rate 1 star, next track</string>
+    <string name="auto_repeat_off">Repeat off</string>
+    <string name="auto_repeat_all">Repeat the queue</string>
+    <string name="auto_repeat_one">Repeat this track</string>
     <string name="rating_waiting">Offline: your rating leaves once you are back online.</string>
     <string name="rating_failed">Your rating did not reach the server. Touch to try again.</string>
     <string name="rating_jellyfin_only">Jellyfin keeps 1 star (dislike) and 5 stars (favourite) only.</string>

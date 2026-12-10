@@ -27,6 +27,7 @@ object RatingGate {
     fun commands(trusted: Boolean): SessionCommands =
         MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
             .add(SessionCommand(SideSession.ACTION_FLIP, Bundle.EMPTY))
+            .add(SessionCommand(PlaybackConnection.ACTION_REPEAT, Bundle.EMPTY))
             .apply {
                 if (trusted) {
                     add(SessionCommand(PlaybackConnection.ACTION_RATE, Bundle.EMPTY))

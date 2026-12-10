@@ -105,6 +105,8 @@ class PlaybackService : MediaLibraryService() {
 
         // The heart follows the speaker's track.
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refreshButtons()
+
+        override fun onRepeatModeChanged(repeatMode: Int) = refreshButtons()
     }
 
     @OptIn(UnstableApi::class)
@@ -153,6 +155,8 @@ class PlaybackService : MediaLibraryService() {
 
             // Revealing a surprise sleeve unmasks the track in place: the heart comes back.
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshButtons()
+
+            override fun onRepeatModeChanged(repeatMode: Int) = refreshButtons()
         })
         player.addListener(NeverPlayedRefill(player, scope, neverPlayed))
         val oneStar = { item: MediaItem -> rater.state.value.book.isOneStar(item.mediaId, MediaItems.ratingOf(item)) }
@@ -272,29 +276,35 @@ class PlaybackService : MediaLibraryService() {
         val item = session.player.currentMediaItem
         val buttons = when {
             sides.state.value.ended != null -> listOf(flipButton())
-            item == null || item.mediaId.isBlank() || MysteryMask.isMasked(item) -> emptyList()
+            item == null || item.mediaId.isBlank() -> emptyList()
+            MysteryMask.isMasked(item) -> listOf(repeatButton(session.player.repeatMode))
             else -> {
                 val rating = rater.state.value.book.ratingOf(item.mediaId, MediaItems.ratingOf(item))
-                val stars = Stars.of(rating)
-                listOf(oneStarButton(stars == 1), fiveStarButton(stars == Stars.MAX))
+                listOf(repeatButton(session.player.repeatMode), loveButton(Stars.of(rating) == Stars.MAX))
             }
         }
         session.setCustomLayout(buttons)
     }
 
     @OptIn(UnstableApi::class)
-    private fun oneStarButton(rated: Boolean): CommandButton =
-        CommandButton.Builder(if (rated) CommandButton.ICON_STAR_FILLED else CommandButton.ICON_STAR_UNFILLED)
-            .setDisplayName(getString(R.string.rating_dislike))
-            .setCustomIconResId(if (rated) R.drawable.ic_star_1_filled else R.drawable.ic_star_1)
-            .setSessionCommand(SessionCommand(PlaybackConnection.ACTION_DISLIKE, Bundle.EMPTY))
+    private fun repeatButton(mode: Int): CommandButton {
+        val (icon, drawable, label) = when (mode) {
+            Player.REPEAT_MODE_ALL -> Triple(CommandButton.ICON_REPEAT_ALL, R.drawable.ic_auto_repeat, R.string.auto_repeat_all)
+            Player.REPEAT_MODE_ONE -> Triple(CommandButton.ICON_REPEAT_ONE, R.drawable.ic_auto_repeat_one, R.string.auto_repeat_one)
+            else -> Triple(CommandButton.ICON_REPEAT_OFF, R.drawable.ic_auto_repeat_off, R.string.auto_repeat_off)
+        }
+        return CommandButton.Builder(icon)
+            .setDisplayName(getString(label))
+            .setCustomIconResId(drawable)
+            .setSessionCommand(SessionCommand(PlaybackConnection.ACTION_REPEAT, Bundle.EMPTY))
             .build()
+    }
 
     @OptIn(UnstableApi::class)
-    private fun fiveStarButton(rated: Boolean): CommandButton =
-        CommandButton.Builder(if (rated) CommandButton.ICON_STAR_FILLED else CommandButton.ICON_STAR_UNFILLED)
+    private fun loveButton(rated: Boolean): CommandButton =
+        CommandButton.Builder(if (rated) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
             .setDisplayName(getString(if (rated) R.string.rating_love_undo else R.string.rating_love))
-            .setCustomIconResId(if (rated) R.drawable.ic_star_5_filled else R.drawable.ic_star_5)
+            .setCustomIconResId(if (rated) R.drawable.ic_auto_love_filled else R.drawable.ic_auto_love)
             .setSessionCommand(SessionCommand(PlaybackConnection.ACTION_LOVE, Bundle.EMPTY))
             .build()
 
@@ -477,6 +487,7 @@ class PlaybackService : MediaLibraryService() {
             val trusted = isTrustedRater(session, controller)
             when (customCommand.customAction) {
                 SideSession.ACTION_FLIP -> sidePlayer?.flip()
+                PlaybackConnection.ACTION_REPEAT -> session.player.repeatMode = RepeatCycle.next(session.player.repeatMode)
                 PlaybackConnection.ACTION_RATE -> {
                     val key = when (val verdict = RatingGate.check(trusted, args.getString(PlaybackConnection.RATE_KEY), current)) {
                         is RatingGate.Verdict.Rate -> verdict.key

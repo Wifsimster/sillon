@@ -223,11 +223,7 @@ class PlaybackConnection @Inject constructor(
     fun toggleShuffle() = withController { shuffleModeEnabled = !shuffleModeEnabled }
 
     fun cycleRepeat() = withController {
-        repeatMode = when (repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
-        }
+        repeatMode = RepeatCycle.next(repeatMode)
     }
 
     private fun startPositionTicker() {
@@ -284,6 +280,7 @@ class PlaybackConnection @Inject constructor(
         const val ACTION_RATE = "ovh.battistella.sillon.RATE"
         const val ACTION_LOVE = "ovh.battistella.sillon.LOVE"
         const val ACTION_DISLIKE = "ovh.battistella.sillon.DISLIKE"
+        const val ACTION_REPEAT = "ovh.battistella.sillon.REPEAT"
         const val RATE_KEY = "key"
         const val RATE_STARS = "stars"
     }

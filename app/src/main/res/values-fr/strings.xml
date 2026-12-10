@@ -344,7 +344,9 @@
     <string name="rating_clear">Effacer la note</string>
     <string name="rating_love">Noter 5 étoiles</string>
     <string name="rating_love_undo">Retirer les 5 étoiles</string>
-    <string name="rating_dislike">Noter 1 étoile, titre suivant</string>
+    <string name="auto_repeat_off">Répétition désactivée</string>
+    <string name="auto_repeat_all">Répéter la file</string>
+    <string name="auto_repeat_one">Répéter ce titre</string>
     <string name="rating_waiting">Hors ligne : ta note partira dès que tu seras connecté.</string>
     <string name="rating_failed">Ta note n\'est pas arrivée sur le serveur. Touche pour réessayer.</string>
     <string name="rating_jellyfin_only">Jellyfin ne garde que 1 étoile (je n\'aime pas) et 5 étoiles (favori).</string>
