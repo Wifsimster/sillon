@@ -87,8 +87,20 @@ class Continuity(
         _resumed.value = null
     }
 
-    suspend fun publish(queue: SavedQueue?, playing: Boolean) = mutex.withLock {
+    private data class Published(val keys: List<String>, val index: Int, val at: Long)
+
+    private var lastPublished: Published? = null
+
+    suspend fun publish(queue: SavedQueue?, playing: Boolean, start: Boolean = false) = mutex.withLock {
         if (!armed || queue == null) return@withLock
+        val at = clock()
+        val previous = lastPublished
+        if (start && playing && previous != null && previous.keys == queue.keys && previous.index == queue.index &&
+            at - previous.at < PUBLISH_PERIOD_MS
+        ) {
+            return@withLock
+        }
+        lastPublished = Published(queue.keys, queue.index, at)
         val stamped = loadMeta().copy(updatedAt = serverNow())
         saveMeta(stamped)
         if (!enabled()) return@withLock
@@ -206,6 +218,7 @@ class Continuity(
 
     companion object {
         const val READ_TIMEOUT_MS = 4_000L
+        const val PUBLISH_PERIOD_MS = 60_000L
         const val OFFSET_REFRESH_MS = 60 * 60_000L
     }
 }
