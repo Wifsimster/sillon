@@ -64,7 +64,7 @@ class TrackRadioQueueTest {
     }
 
     @Test
-    fun `nothing to seed from: the server is not asked`() = runTest {
+    fun `nothing to seed from, the server is not asked`() = runTest {
         var asked = false
         val radio = TrackRadio(online = { true }, draw = { asked = true; emptyList() })
 
@@ -123,7 +123,7 @@ class TrackRadioQueueTest {
     }
 
     @Test
-    fun `skipped meanwhile: the new track playing is not queued again`() = runTest {
+    fun `skipped meanwhile, the new track playing is not queued again`() = runTest {
         var applied: List<PlayableTrack>? = null
         val radio = TrackRadio(online = { true }, draw = { listOf(track("b"), track("c"), track("d")) })
 
