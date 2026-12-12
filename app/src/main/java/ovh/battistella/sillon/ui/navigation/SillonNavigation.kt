@@ -88,20 +88,14 @@ fun SillonRoot(viewModel: RootViewModel = hiltViewModel()) {
 
 private data class Tab(val route: String, val label: Int, val icon: ImageVector)
 
-/**
- * Listen, Playlists and Search. Artists and albums open from search, links and the player; the
- * downloads from the settings. Their routes stay in the graph.
- */
 private val tabs = listOf(
     Tab(Routes.LISTEN, R.string.listen_tab, Icons.Rounded.Headphones),
     Tab(Routes.PLAYLISTS, R.string.library_playlists, Icons.AutoMirrored.Rounded.QueueMusic),
     Tab(Routes.SEARCH, R.string.library_search, Icons.Rounded.Search),
 )
 
-/** The first page the app opens on. */
 internal const val START_DESTINATION = Routes.LISTEN
 
-/** The tab to show for a saved one: a tab that left the bar (Artists, Albums, Downloads) falls back to Listen. */
 internal fun restoredTab(saved: String?): String =
     saved?.takeIf { route -> tabs.any { it.route == route } } ?: START_DESTINATION
 
@@ -217,8 +211,6 @@ private fun LibraryNavHost() {
                     composable(Routes.LISTEN) {
                         ListenScreen(onFiveStarsList = { navController.navigate(Routes.FIVE_STARS) }, contentPadding = bottom)
                     }
-                    // The full artist and album grids left the bar; kept as ordinary destinations,
-                    // and for back stacks saved before the change.
                     composable(Routes.ARTISTS) { ArtistsScreen(onArtist = openArtist, contentPadding = bottom) }
                     composable(Routes.ALBUMS) { AlbumsScreen(onAlbum = openAlbum, contentPadding = bottom) }
                     composable(Routes.PLAYLISTS) {

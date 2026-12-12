@@ -116,7 +116,6 @@ class PlaybackService : MediaLibraryService() {
     private val sonosLockListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = sonosLocks.hold(playWhenReady)
 
-        // The heart follows the speaker's track.
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refreshButtons()
 
         override fun onRepeatModeChanged(repeatMode: Int) = refreshButtons()
@@ -150,7 +149,6 @@ class PlaybackService : MediaLibraryService() {
             tell = sonosOutput::tell,
             attach = ::attachSonos,
         )
-        // A speaker token left by a Sonos session the app didn't get to end (killed): revoke it.
         scope.launch { runCatching { repository.revokeLeftoverSpeakerToken() } }
         if (BuildConfig.DEBUG) player.addAnalyticsListener(EventLogger("SillonPlayer"))
         player.addListener(object : Player.Listener {
@@ -166,7 +164,6 @@ class PlaybackService : MediaLibraryService() {
                 if (isPlaying) startQueueSaver(player) else saveQueue(player)
             }
 
-            // Revealing a surprise sleeve unmasks the track in place: the heart comes back.
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshButtons()
 
             override fun onRepeatModeChanged(repeatMode: Int) = refreshButtons()
@@ -179,12 +176,10 @@ class PlaybackService : MediaLibraryService() {
             isOneStar = oneStar,
             enabled = { skipOneStar },
             grouped = { together.state.value.isActive },
-            // At the end of a side the record waits to be flipped: nothing to skip.
             holding = { sides.state.value.ended != null || (player.pauseAtEndOfMediaItems && !player.playWhenReady) },
         ).also(player::addListener)
         sides.machine.skipped = { i -> skipOneStar && i < player.mediaItemCount && oneStar(player.getMediaItemAt(i)) }
         timelineReporter = TimelineReporter(player, scope, ::report).also { it.start() }
-        // Sides take pauseAtEndOfMediaItems back only after the group has let go of it.
         groupPlayer = ExoGroupPlayer(player, afterExit = { sidePlayer?.sync() }).also(together::attach)
         mysteryWatcher = MysteryWatcher(player, mystery, scope, together.state.map { it.isActive }).also { it.start() }
         val sidePlayer = SidePlayer(
@@ -205,11 +200,9 @@ class PlaybackService : MediaLibraryService() {
         mediaSession = MediaLibrarySession.Builder(this, sidePlayer, LibraryCallback())
             .setSessionActivity(openAppIntent())
             .build()
-        // Joining turns sides off at once, before the group takes the player.
         scope.launch(Dispatchers.Main.immediate) {
             together.state.map { it.isActive }.distinctUntilChanged().collect { sidePlayer.sync() }
         }
-        // A new rating can move the end of a side, and changes the heart in the notification.
         scope.launch {
             combine(rater.state, settings.skipOneStar) { ratings, skip -> ratings to skip }.collect { (_, skip) ->
                 skipOneStar = skip
@@ -226,7 +219,6 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
-        // Listen together plays on each phone: joining a group brings the music back here.
         scope.launch {
             together.state.map { it.isActive }.distinctUntilChanged().collect { active ->
                 if (active && sonos != null) {
@@ -259,7 +251,6 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** The Sonos player behind the media session now, or null for the phone's: reports, locks, sides. */
     @OptIn(UnstableApi::class)
     private fun attachSonos(player: SonosPlayer?) {
         sonosReporter?.release()
@@ -267,7 +258,6 @@ class PlaybackService : MediaLibraryService() {
         sonos?.removeListener(sonosLockListener)
         sonos = player
         if (player != null) {
-            // Sides pause the phone's player between faces; the speaker plays the record through.
             sides.setPlan(null)
             player.addListener(sonosLockListener)
             sonosLocks.hold(player.playWhenReady)
@@ -356,10 +346,6 @@ class PlaybackService : MediaLibraryService() {
             .setSessionCommand(SessionCommand(PlaybackConnection.ACTION_LOVE, Bundle.EMPTY))
             .build()
 
-    /**
-     * Rates [key]; 1 star on the track playing moves on at once, except when listening together.
-     * On Sonos the speaker holds the queue: it goes to its next track.
-     */
     private fun rate(key: String, stars: Int?) {
         rater.rate(key, stars)
         val player = mediaSession?.player ?: return
@@ -535,7 +521,6 @@ class PlaybackService : MediaLibraryService() {
             .onFailure { Log.w(TAG, "artwork grant to ${browser.packageName} failed", it) }
     }
 
-    // The mystery sleeve sits in the now-playing metadata, not in a browse result.
     private fun grantSleeve(browser: MediaSession.ControllerInfo) {
         runCatching { ArtworkProvider.grant(this, browser.packageName, listOf(ArtworkProvider.SLEEVE_URI)) }
             .onFailure { Log.w(TAG, "sleeve grant to ${browser.packageName} failed", it) }
@@ -543,11 +528,6 @@ class PlaybackService : MediaLibraryService() {
 
     private val recovery = SourceRecovery()
 
-    /**
-     * A track that can't be read: ask the server for it again, then fall back from a transcode to
-     * the original file (see [SourceRecovery]). It goes on where it stopped, with its own metadata
-     * (a surprise sleeve stays hidden).
-     */
     @OptIn(UnstableApi::class)
     private fun recover(player: Player, error: PlaybackException) {
         val item = player.currentMediaItem ?: return
@@ -558,7 +538,6 @@ class PlaybackService : MediaLibraryService() {
         val index = player.currentMediaItemIndex
         scope.launch {
             val fresh = runCatching {
-                // On Plex the metadata call reconnects when the server's address went stale.
                 val track = repository.metadata(item.mediaId) ?: return@runCatching null
                 when (action) {
                     SourceRecovery.Action.REFRESH -> repository.playable(listOf(track)).firstOrNull()
@@ -570,7 +549,6 @@ class PlaybackService : MediaLibraryService() {
                 }
             }.onFailure { Log.w(TAG, "recovery of ${item.mediaId} failed", it) }.getOrNull() ?: return@launch
             if (player.currentMediaItem?.mediaId != item.mediaId || player.currentMediaItemIndex != index) return@launch
-            // Gone to a Sonos speaker meanwhile: the phone stays quiet.
             if (sonos != null) return@launch
             SourceRecovery.resume(player, index, fresh)
         }
@@ -625,7 +603,6 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    // The app itself (its own uid), the system, the notification and Android Auto.
     @OptIn(UnstableApi::class)
     private fun isTrustedRater(session: MediaSession, controller: MediaSession.ControllerInfo): Boolean =
         libraryTree.isCallerTrusted(controller) ||
@@ -685,8 +662,6 @@ class PlaybackService : MediaLibraryService() {
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
-        // Controllers that rate with Media3's own ratings (stars, heart or thumbs): the same rule as
-        // Sillon's own commands. Any app can call setRating, and pick the track playing first.
         @OptIn(UnstableApi::class)
         override fun onSetRating(
             session: MediaSession,
@@ -707,8 +682,6 @@ class PlaybackService : MediaLibraryService() {
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
 
-        // Off the main thread: for a legacy browser (Android Auto), Media3 waits for this root on the
-        // main thread, so a root that needs the main thread never comes and the car spins forever.
         @OptIn(UnstableApi::class)
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
