@@ -50,6 +50,7 @@ class RatingGateTest {
         assertFalse(commands.contains(SessionCommand(PlaybackConnection.ACTION_LOVE, Bundle.EMPTY)))
         assertFalse(commands.contains(SessionCommand(PlaybackConnection.ACTION_DISLIKE, Bundle.EMPTY)))
         assertTrue(commands.contains(SessionCommand(SideSession.ACTION_FLIP, Bundle.EMPTY)))
+        assertTrue(commands.contains(SessionCommand(PlaybackConnection.ACTION_RADIO, Bundle.EMPTY)))
     }
 
     @Test

@@ -347,6 +347,11 @@
     <string name="auto_repeat_off">Répétition désactivée</string>
     <string name="auto_repeat_all">Répéter la file</string>
     <string name="auto_repeat_one">Répéter ce titre</string>
+    <string name="auto_radio">Radio de ce titre</string>
+    <string name="radio_offline">Hors ligne : la radio passe par ton serveur. Elle revient avec la connexion.</string>
+    <string name="radio_no_track">Pas de radio pour celui-là : lance d\'abord un titre de ta bibliothèque.</string>
+    <string name="radio_empty">Rien sur ton serveur ne sonne encore comme ce titre.</string>
+    <string name="radio_failed">La radio n\'a pas pu démarrer. Réessaie.</string>
     <string name="rating_waiting">Hors ligne : ta note partira dès que tu seras connecté.</string>
     <string name="rating_failed">Ta note n\'est pas arrivée sur le serveur. Touche pour réessayer.</string>
     <string name="rating_jellyfin_only">Jellyfin ne garde que 1 étoile (je n\'aime pas) et 5 étoiles (favori).</string>

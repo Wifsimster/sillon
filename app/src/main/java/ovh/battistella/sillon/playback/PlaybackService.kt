@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import ovh.battistella.sillon.BuildConfig
 import ovh.battistella.sillon.MainActivity
 import ovh.battistella.sillon.R
+import ovh.battistella.sillon.data.network.NetworkMonitor
 import ovh.battistella.sillon.data.rating.Rater
 import ovh.battistella.sillon.data.rating.Stars
 import ovh.battistella.sillon.data.repository.PlexRepository
@@ -86,6 +87,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var settings: SettingsStore
     @Inject lateinit var sonosOutput: SonosOutput
     @Inject lateinit var activityWatch: ServerActivityWatch
+    @Inject lateinit var network: NetworkMonitor
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var mediaSession: MediaLibrarySession? = null
@@ -100,6 +102,9 @@ class PlaybackService : MediaLibraryService() {
     private var sonosReporter: TimelineReporter? = null
     private var sonosHandover: SonosHandover? = null
     private val sonosLocks by lazy { SonosLocks(this) }
+    private val radio by lazy {
+        TrackRadio(online = network::isOnline, draw = { key -> repository.playable(repository.trackRadioTracks(key)) })
+    }
     private val sonosLockListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = sonosLocks.hold(playWhenReady)
 
@@ -280,7 +285,11 @@ class PlaybackService : MediaLibraryService() {
             MysteryMask.isMasked(item) -> listOf(repeatButton(session.player.repeatMode))
             else -> {
                 val rating = rater.state.value.book.ratingOf(item.mediaId, MediaItems.ratingOf(item))
-                listOf(repeatButton(session.player.repeatMode), loveButton(Stars.of(rating) == Stars.MAX))
+                listOfNotNull(
+                    radioButton().takeIf { TrackRadio.seed(item.mediaId, masked = false) != null },
+                    repeatButton(session.player.repeatMode),
+                    loveButton(Stars.of(rating) == Stars.MAX),
+                )
             }
         }
         session.setCustomLayout(buttons)
@@ -299,6 +308,33 @@ class PlaybackService : MediaLibraryService() {
             .setSessionCommand(SessionCommand(PlaybackConnection.ACTION_REPEAT, Bundle.EMPTY))
             .build()
     }
+
+    @OptIn(UnstableApi::class)
+    private fun radioButton(): CommandButton = CommandButton.Builder(CommandButton.ICON_RADIO)
+        .setDisplayName(getString(R.string.auto_radio))
+        .setCustomIconResId(R.drawable.ic_auto_radio)
+        .setSessionCommand(SessionCommand(PlaybackConnection.ACTION_RADIO, Bundle.EMPTY))
+        .build()
+
+    @OptIn(UnstableApi::class)
+    private fun startRadio(session: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<SessionResult> =
+        scope.future {
+            val item = session.player.currentMediaItem
+            val outcome = radio.start(
+                seed = TrackRadio.seed(item?.mediaId, MysteryMask.isMasked(item)),
+                current = { session.player.currentMediaItem?.mediaId },
+                apply = { tracks ->
+                    sides.setPlan(null)
+                    TrackRadio.replaceUpcoming(session.player, tracks)
+                },
+            )
+            val message = TrackRadio.messageOf(outcome)
+            if (message != null && controller.packageName != packageName) {
+                val target = session.mediaNotificationControllerInfo ?: controller
+                session.sendError(target, SessionError(TrackRadio.errorCodeOf(outcome), getString(message)))
+            }
+            TrackRadio.resultOf(outcome)
+        }
 
     @OptIn(UnstableApi::class)
     private fun loveButton(rated: Boolean): CommandButton =
@@ -488,6 +524,7 @@ class PlaybackService : MediaLibraryService() {
             when (customCommand.customAction) {
                 SideSession.ACTION_FLIP -> sidePlayer?.flip()
                 PlaybackConnection.ACTION_REPEAT -> session.player.repeatMode = RepeatCycle.next(session.player.repeatMode)
+                PlaybackConnection.ACTION_RADIO -> return startRadio(session, controller)
                 PlaybackConnection.ACTION_RATE -> {
                     val key = when (val verdict = RatingGate.check(trusted, args.getString(PlaybackConnection.RATE_KEY), current)) {
                         is RatingGate.Verdict.Rate -> verdict.key
