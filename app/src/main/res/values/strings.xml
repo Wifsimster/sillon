@@ -345,6 +345,11 @@
     <string name="auto_repeat_off">Repeat off</string>
     <string name="auto_repeat_all">Repeat the queue</string>
     <string name="auto_repeat_one">Repeat this track</string>
+    <string name="auto_radio">Radio from this track</string>
+    <string name="radio_offline">Offline: the radio plays from your server. Back once you are online.</string>
+    <string name="radio_no_track">No radio from this one: play a track from your library first.</string>
+    <string name="radio_empty">Nothing on your server sounds like this track yet.</string>
+    <string name="radio_failed">The radio could not start. Try again.</string>
     <string name="rating_waiting">Offline: your rating leaves once you are back online.</string>
     <string name="rating_failed">Your rating did not reach the server. Touch to try again.</string>
     <string name="rating_jellyfin_only">Jellyfin keeps 1 star (dislike) and 5 stars (favourite) only.</string>
