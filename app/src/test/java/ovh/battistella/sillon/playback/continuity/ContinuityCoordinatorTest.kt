@@ -1,6 +1,7 @@
 package ovh.battistella.sillon.playback.continuity
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -87,6 +88,38 @@ class ContinuityCoordinatorTest {
         assertEquals(CheckResult.Unreachable, result)
         assertEquals(1_500L, testScheduler.currentTime)
         assertTrue(player.adopted.isEmpty())
+    }
+
+    @Test
+    fun `Android Auto is not held up by a reconnect check still reading`() = runTest {
+        gateway.remote = remoteState(updatedAt = NOW - 5_000L)
+        gateway.readDelayMs = 10_000L
+        val coordinator = rig().coordinator
+        val reconnect = launch { coordinator.check(ContinuityTrigger.RECONNECT, FakePlayer(savedQueue = localQueue)) }
+        runCurrent()
+        val start = testScheduler.currentTime
+
+        val result = coordinator.check(ContinuityTrigger.AUTO, FakePlayer(savedQueue = localQueue))
+
+        assertEquals(CheckResult.Unreachable, result)
+        assertEquals(1_500L, testScheduler.currentTime - start)
+        reconnect.join()
+    }
+
+    @Test
+    fun `a check that timed out waiting for the lock leaves it free`() = runTest {
+        gateway.readDelayMs = 10_000L
+        val coordinator = rig().coordinator
+        val reconnect = launch { coordinator.check(ContinuityTrigger.RECONNECT, FakePlayer(savedQueue = localQueue)) }
+        runCurrent()
+        assertEquals(CheckResult.Unreachable, coordinator.check(ContinuityTrigger.AUTO, FakePlayer(savedQueue = localQueue)))
+        reconnect.join()
+
+        gateway.readDelayMs = 0L
+        val remote = remoteState(updatedAt = NOW - 5_000L)
+        gateway.remote = remote
+
+        assertEquals(CheckResult.Adopted(remote), coordinator.check(ContinuityTrigger.AUTO, FakePlayer(savedQueue = localQueue)))
     }
 
     @Test
