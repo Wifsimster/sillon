@@ -49,7 +49,14 @@ class ContinuityTest {
             this.state = state
         }
 
-        override suspend fun clockOffsetMs(): Long? = offset
+        var offsetDelayMs = 0L
+        var offsetReads = 0
+
+        override suspend fun clockOffsetMs(): Long? {
+            offsetReads++
+            if (offsetDelayMs > 0) delay(offsetDelayMs)
+            return offset
+        }
     }
 
     private class FakeStore(var meta: ContinuityMeta = ContinuityMeta()) : ContinuityMetaStore {
@@ -239,6 +246,32 @@ class ContinuityTest {
         remote.readDelayMs = 10_000
         assertFalse(continuity(remote, FakeStore(), readTimeoutMs = 1_000).check(player))
         assertTrue(player.adopted.isEmpty())
+    }
+
+    @Test
+    fun `a slow server clock never holds the write longer than the read timeout`() = runTest {
+        val remote = FakeRemote().apply { offset = 2_500; offsetDelayMs = 60_000 }
+        val store = FakeStore()
+        continuity(remote, store, readTimeoutMs = 1_000).apply { arm() }.publish(local, playing = false)
+        assertEquals(1_000L, testScheduler.currentTime)
+        assertEquals(now, remote.writes.single().updatedAt)
+    }
+
+    @Test
+    fun `the server clock offset is read again after an hour`() = runTest {
+        val remote = FakeRemote().apply { offset = 2_500 }
+        val store = FakeStore()
+        var at = now
+        val sync = Continuity(remote, store, { me }, "PC-BUREAU", { true }, { at }).apply { arm() }
+        sync.publish(local, playing = false)
+        at += 30 * 60_000L
+        remote.offset = 4_000
+        sync.publish(local, playing = false)
+        assertEquals(at + 2_500, remote.writes.last().updatedAt)
+        at += Continuity.OFFSET_REFRESH_MS
+        sync.publish(local, playing = false)
+        assertEquals(at + 4_000, remote.writes.last().updatedAt)
+        assertEquals(2, remote.offsetReads)
     }
 
     @Test

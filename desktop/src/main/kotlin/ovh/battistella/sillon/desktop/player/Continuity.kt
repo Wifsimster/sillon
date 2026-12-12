@@ -67,6 +67,7 @@ class Continuity(
 ) {
     private val mutex = Mutex()
     private var offset: Long? = null
+    private var offsetAt = 0L
 
     @Volatile var armed: Boolean = false
         private set
@@ -184,12 +185,15 @@ class Continuity(
     }
 
     private suspend fun serverNow(): Long {
-        val known = offset ?: if (online() && enabled()) {
-            runCatching { remote.clockOffsetMs() }.getOrNull()?.also { offset = it }
-        } else {
-            null
+        val local = clock()
+        val stale = offset == null || local - offsetAt >= OFFSET_REFRESH_MS
+        if (stale && online() && enabled()) {
+            withTimeoutOrNull(readTimeoutMs) { runCatching { remote.clockOffsetMs() }.getOrNull() }?.let {
+                offset = it
+                offsetAt = local
+            }
         }
-        return clock() + (known ?: 0L)
+        return local + (offset ?: 0L)
     }
 
     private suspend fun enabled(): Boolean = runCatching { remote.enabled() }.getOrDefault(false)
@@ -202,5 +206,6 @@ class Continuity(
 
     companion object {
         const val READ_TIMEOUT_MS = 4_000L
+        const val OFFSET_REFRESH_MS = 60 * 60_000L
     }
 }
