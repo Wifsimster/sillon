@@ -38,7 +38,8 @@ class ContinuityMergeTest {
         playing: Boolean = false,
         updatedAt: Long = now - 3_600_000,
         syncedRev: Long? = 7,
-    ) = LocalPlayback(hasQueue, playing, updatedAt, syncedRev)
+        syncedDeviceId: String? = null,
+    ) = LocalPlayback(hasQueue, playing, updatedAt, syncedRev, syncedDeviceId)
 
     private fun decide(local: LocalPlayback, remote: RemotePlaybackState?) = ContinuityMerge.decide(local, remote, me, now)
 
@@ -87,6 +88,14 @@ class ContinuityMergeTest {
         val r = remote(rev = 9)
 
         assertEquals(AdoptRemotePaused(r), decide(local(syncedRev = 8), r))
+    }
+
+    @Test
+    fun `the same revision from another writer is a new state`() {
+        val r = remote(deviceId = "car", rev = 8)
+
+        assertEquals(KeepLocal, decide(local(updatedAt = 0, syncedRev = 8, syncedDeviceId = "pc"), remote(rev = 8)))
+        assertEquals(AdoptRemotePaused(r), decide(local(syncedRev = 8, syncedDeviceId = "pc"), r))
     }
 
     @Test
@@ -175,6 +184,8 @@ class ContinuityMergeTest {
         assertTrue(ContinuityMerge.canRetryWrite(remote().copy(schema = 2), 7, me))
         assertFalse(ContinuityMerge.canRetryWrite(remote(rev = 8), 7, me))
         assertFalse(ContinuityMerge.canRetryWrite(remote(rev = 8), null, me))
+        assertTrue(ContinuityMerge.canRetryWrite(remote(rev = 7), 7, me, syncedDeviceId = "pc"))
+        assertFalse(ContinuityMerge.canRetryWrite(remote(deviceId = "car", rev = 7), 7, me, syncedDeviceId = "pc"))
     }
 
     @Test

@@ -5,6 +5,7 @@ data class LocalPlayback(
     val playing: Boolean,
     val updatedAt: Long,
     val syncedRev: Long?,
+    val syncedDeviceId: String? = null,
 )
 
 sealed interface ContinuityDecision {
@@ -29,7 +30,7 @@ object ContinuityMerge {
     ): ContinuityDecision {
         if (remote == null || !remote.isValid) return ContinuityDecision.KeepLocal
         if (remote.deviceId == myDeviceId) return ContinuityDecision.KeepLocal
-        if (local.syncedRev != null && remote.rev == local.syncedRev) return ContinuityDecision.KeepLocal
+        if (isSeen(remote, local.syncedRev, local.syncedDeviceId)) return ContinuityDecision.KeepLocal
         val remoteAt = effectiveUpdatedAt(remote, now)
         val newer = !local.hasQueue || remoteAt > local.updatedAt
         if (!newer) return ContinuityDecision.KeepLocal
@@ -46,8 +47,16 @@ object ContinuityMerge {
     fun effectiveUpdatedAt(remote: RemotePlaybackState, now: Long): Long =
         if (remote.updatedAt > now + MAX_FUTURE_SKEW_MS) now else remote.updatedAt
 
-    fun canRetryWrite(remote: RemotePlaybackState?, syncedRev: Long?, myDeviceId: String): Boolean =
-        remote == null || !remote.isValid || remote.deviceId == myDeviceId || remote.rev == syncedRev
+    fun isSeen(remote: RemotePlaybackState, syncedRev: Long?, syncedDeviceId: String?): Boolean =
+        syncedRev != null && remote.rev == syncedRev && (syncedDeviceId == null || remote.deviceId == syncedDeviceId)
+
+    fun canRetryWrite(
+        remote: RemotePlaybackState?,
+        syncedRev: Long?,
+        myDeviceId: String,
+        syncedDeviceId: String? = null,
+    ): Boolean =
+        remote == null || !remote.isValid || remote.deviceId == myDeviceId || isSeen(remote, syncedRev, syncedDeviceId)
 
     fun nextRev(remote: RemotePlaybackState?): Long? = remote?.takeIf { it.isValid }?.rev
 

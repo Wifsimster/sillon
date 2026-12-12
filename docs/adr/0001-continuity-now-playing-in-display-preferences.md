@@ -58,8 +58,9 @@ opens, when it comes back to the foreground, and when Android Auto connects.
 
 1. No remote state, or one that is unreadable, inconsistent or from another schema: **keep local**.
 2. Written by this device (`deviceId` is mine): **keep local**.
-3. Already seen (`rev` equals the revision this device last read or wrote): **keep local**. This is
-   also what keeps a cancelled resume from coming back.
+3. Already seen (`rev` and `deviceId` equal the revision and writer this device last read or wrote):
+   **keep local**. This is also what keeps a cancelled resume from coming back. Two devices can write
+   the same `rev` after a race, so the writer is part of the check.
 4. Not newer than the local state (`updatedAt` not after the local change, both on the server's
    clock): **keep local**. An empty local player always counts as older.
 5. Newer, and this device is **not playing**: **adopt the remote state, paused**, with the banner.
@@ -133,7 +134,8 @@ check the round trip on the owner's server.
   tests of `shared`.
 - Phase 2 (Android) and phase 3 (Windows) wire them in: publish from `PlaybackService` and
   `Playback`, decide on open and on foreground, and show the banner. Each device keeps, next to its
-  saved queue, the time of its last local change and the last revision it read or wrote.
+  saved queue, the time of its last local change and the last revision it read or wrote, with its
+  writer (`LocalPlayback.syncedRev`, `syncedDeviceId`).
 - A schema change bumps `schema`. Older apps then ignore the state and keep resuming locally.
 - Anyone with the user's token can read the user's recent queue. That is the same data the server
   already holds in its playback reports.
