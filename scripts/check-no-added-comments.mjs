@@ -21,8 +21,17 @@ const C_LIKE = new Set([
 const HASH = new Set(['.sh', '.bash', '.yml', '.yaml', '.py', '.toml', '.properties']);
 const HASH_NAMES = new Set(['Dockerfile']);
 const SKIPPED_PATH = /(^|\/)(node_modules|\.yarn|\.gradle|dist|build|docs|__snapshots__)\//;
+const MARKER = /^(?:\/\/+|\/\*+|\*+\/?|#+)\s*/;
 const DIRECTIVE =
-  /eslint-|oxlint-|biome-|prettier-ignore|@ts-(expect-error|ignore|nocheck|check)|@jsx|istanbul ignore|c8 ignore|\/\/\/\s*<reference|webpack[A-Z]|shellcheck|noqa|pragma|SPDX-License|Copyright|go:build|syntax=|ktlint|detekt|NOSONAR|^#!/;
+  /^(?:eslint-|oxlint-|biome-|prettier-ignore|@ts-(?:expect-error|ignore|nocheck|check)\b|@jsx|istanbul ignore|c8 ignore|<reference\b|webpack[A-Z]|shellcheck\b|noqa\b|pragma: no (?:cover|branch)\b|SPDX-License|Copyright\b|go:build\b|syntax=|ktlint|detekt|NOSONAR|(?:-\*-\s*)?coding[:=]\s*[-\w.]+)/;
+
+export function isDirective(line) {
+  const text = line.trim();
+  if (text.startsWith('#!')) return true;
+  const bodies = [text.replace(MARKER, '')];
+  for (const match of text.matchAll(/\/\*+\s*/g)) bodies.push(text.slice(match.index + match[0].length));
+  return bodies.some((body) => DIRECTIVE.test(body));
+}
 
 export function familyOf(path) {
   if (SKIPPED_PATH.test(path)) return null;
@@ -108,7 +117,7 @@ export function findAddedComments(diff, readFile) {
     const comments = commentLines(readFile(path), family);
     for (const number of [...lines].sort((a, b) => a - b)) {
       const text = comments.get(number);
-      if (text !== undefined && !DIRECTIVE.test(text)) violations.push({ path, line: number, text });
+      if (text !== undefined && !isDirective(text)) violations.push({ path, line: number, text });
     }
   }
   return violations;
