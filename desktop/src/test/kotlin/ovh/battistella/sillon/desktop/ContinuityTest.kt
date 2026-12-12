@@ -188,6 +188,18 @@ class ContinuityTest {
     }
 
     @Test
+    fun `resuming right after a pause publishes that it plays again`() = runTest {
+        val remote = FakeRemote()
+        val sync = continuity(remote, FakeStore()).apply { arm() }
+
+        sync.publish(local, playing = false)
+        sync.publish(local, playing = true, start = true)
+
+        assertEquals(2, remote.writes.size)
+        assertEquals(true, remote.writes.last().playing)
+    }
+
+    @Test
     fun `offline, the change is stamped locally and the write waits`() = runTest {
         val remote = FakeRemote()
         val store = FakeStore()

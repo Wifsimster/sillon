@@ -87,7 +87,7 @@ class Continuity(
         _resumed.value = null
     }
 
-    private data class Published(val keys: List<String>, val index: Int, val at: Long)
+    private data class Published(val keys: List<String>, val index: Int, val playing: Boolean, val at: Long)
 
     private var lastPublished: Published? = null
 
@@ -95,12 +95,12 @@ class Continuity(
         if (!armed || queue == null) return@withLock
         val at = clock()
         val previous = lastPublished
-        if (start && playing && previous != null && previous.keys == queue.keys && previous.index == queue.index &&
+        if (start && playing && previous != null && previous.playing && previous.keys == queue.keys && previous.index == queue.index &&
             at - previous.at < PUBLISH_PERIOD_MS
         ) {
             return@withLock
         }
-        lastPublished = Published(queue.keys, queue.index, at)
+        lastPublished = Published(queue.keys, queue.index, playing, at)
         val stamped = loadMeta().copy(updatedAt = serverNow())
         saveMeta(stamped)
         if (!enabled()) return@withLock
