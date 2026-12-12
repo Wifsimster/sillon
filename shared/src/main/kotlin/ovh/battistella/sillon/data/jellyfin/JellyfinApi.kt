@@ -10,6 +10,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import ovh.battistella.sillon.data.continuity.ContinuityMerge
+import ovh.battistella.sillon.data.continuity.RemotePlayback
+import ovh.battistella.sillon.data.continuity.RemotePlaybackState
 import ovh.battistella.sillon.data.plex.PlexDevice
 import ovh.battistella.sillon.data.plex.PlexDirectory
 import ovh.battistella.sillon.data.plex.PlexHttpException
@@ -294,6 +297,40 @@ class JellyfinApi(
         }
         post(serverUrl(server, "Sessions/$event"), deviceId, server.token, body.toString())
     }
+
+    suspend fun nowPlaying(server: ServerEndpoint, deviceId: String): RemotePlaybackState? {
+        val body = get(nowPlayingUrl(server), deviceId, server.token)
+        val prefs = PlexJson.decodeFromString(JellyfinDisplayPreferences.serializer(), body)
+        return RemotePlayback.decode(prefs.customPrefs[RemotePlayback.PREFS_KEY])
+    }
+
+    suspend fun putNowPlaying(server: ServerEndpoint, deviceId: String, state: RemotePlaybackState) {
+        val body = buildJsonObject {
+            put("Id", RemotePlayback.PREFS_ID)
+            put("Client", RemotePlayback.CLIENT)
+            put("CustomPrefs", buildJsonObject { put(RemotePlayback.PREFS_KEY, RemotePlayback.encode(state)) })
+        }
+        post(nowPlayingUrl(server), deviceId, server.token, body.toString())
+    }
+
+    suspend fun serverClockOffsetMs(
+        server: ServerEndpoint,
+        deviceId: String,
+        localClock: () -> Long = System::currentTimeMillis,
+    ): Long? {
+        val sentAt = localClock()
+        val body = get(serverUrl(server, "GetUtcTime"), deviceId, server.token)
+        val receivedAt = localClock()
+        val time = PlexJson.decodeFromString(UtcTime.serializer(), body)
+        val serverReceivedAt = parseServerDate(time.requestReceptionTime) ?: return null
+        val serverSentAt = parseServerDate(time.responseTransmissionTime) ?: return null
+        return ContinuityMerge.clockOffsetMs(sentAt, serverReceivedAt, serverSentAt, receivedAt)
+    }
+
+    private fun nowPlayingUrl(server: ServerEndpoint): HttpUrl =
+        serverUrl(server, "DisplayPreferences/${RemotePlayback.PREFS_ID}").newBuilder()
+            .addQueryParameter("client", RemotePlayback.CLIENT)
+            .build()
 
     private suspend fun items(
         server: ServerEndpoint,
