@@ -228,6 +228,7 @@ class PlaybackService : MediaLibraryService() {
                 runCatching { sides.save() }
             }
         }
+        restoreQueue(sidePlayer)
     }
 
     private suspend fun report(report: TimelineReport) {
@@ -359,6 +360,26 @@ class PlaybackService : MediaLibraryService() {
             artist = current?.mediaMetadata?.artist?.toString().orEmpty(),
             mystery = mystery.state.value?.takeIf { m -> keys.any(m::contains) }?.toSaved(),
         )
+    }
+
+    private fun restoreWanted(player: Player): Boolean =
+        QueueRestore.wanted(player.mediaItemCount, together.state.value.isActive, sonos != null)
+
+    private fun restoreQueue(player: Player) {
+        if (!restoreWanted(player)) return
+        scope.launch {
+            val restored = runCatching { libraryTree.resumption { restoreWanted(player) } }
+                .onFailure { Log.w(TAG, "queue restore failed", it) }
+                .getOrNull() ?: return@launch
+            val applies = QueueRestore.applies(
+                restored = restored.mediaItems.size,
+                queued = player.mediaItemCount,
+                grouped = together.state.value.isActive,
+                onSpeaker = sonos != null,
+            )
+            if (!applies) return@launch
+            player.setMediaItems(restored.mediaItems, restored.startIndex, restored.startPositionMs)
+        }
     }
 
     private fun grantArtwork(browser: MediaSession.ControllerInfo, items: List<MediaItem>) {
