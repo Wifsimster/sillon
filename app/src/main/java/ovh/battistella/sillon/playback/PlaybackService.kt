@@ -365,6 +365,7 @@ class PlaybackService : MediaLibraryService() {
     private fun restoreWanted(player: Player): Boolean =
         QueueRestore.wanted(player.mediaItemCount, together.state.value.isActive, sonos != null)
 
+    @OptIn(UnstableApi::class)
     private fun restoreQueue(player: Player) {
         if (!restoreWanted(player)) return
         scope.launch {
