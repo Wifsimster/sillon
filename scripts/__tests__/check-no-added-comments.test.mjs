@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addedLines, commentLines, familyOf, findAddedComments } from '../check-no-added-comments.mjs';
+import { addedLines, commentLines, familyOf, findAddedComments, isDirective } from '../check-no-added-comments.mjs';
 
 test('familyOf picks the comment syntax from the path', () => {
   assert.equal(familyOf('apps/expo/App.tsx'), 'c');
@@ -76,4 +76,37 @@ test('findAddedComments leaves non code files alone', () => {
     findAddedComments(diff, () => '# Title'),
     [],
   );
+});
+
+test('isDirective accepts tool directives only at the start of the comment', () => {
+  for (const text of [
+    '// eslint-disable-next-line no-console',
+    '/* istanbul ignore next */',
+    ' * @jsx h',
+    '/// <reference types="node" />',
+    '//go:build linux',
+    '# syntax=docker/dockerfile:1',
+    '# shellcheck disable=SC2086',
+    '# noqa: E501',
+    '# pragma: no cover',
+    '# -*- coding: utf-8 -*-',
+    '# coding=utf-8',
+    '// SPDX-License-Identifier: MIT',
+    '// Copyright 2026 Example',
+    '#!/usr/bin/env python3',
+    "const page = import(/* webpackChunkName: \"page\" */ './page');",
+  ]) {
+    assert.equal(isDirective(text), true, text);
+  }
+  for (const text of [
+    '# pragma: explique le choix',
+    '# explique le choix, pragma',
+    '// voir Copyright plus bas',
+    '# on garde noqa ici',
+    '// encoding: coding=utf-8 explained',
+    '# ce bloc gere le shellcheck',
+    '*/',
+  ]) {
+    assert.equal(isDirective(text), false, text);
+  }
 });
