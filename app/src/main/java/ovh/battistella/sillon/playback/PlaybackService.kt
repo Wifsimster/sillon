@@ -41,6 +41,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -50,6 +51,7 @@ import kotlinx.coroutines.launch
 import ovh.battistella.sillon.BuildConfig
 import ovh.battistella.sillon.MainActivity
 import ovh.battistella.sillon.R
+import ovh.battistella.sillon.data.continuity.RemotePlaybackState
 import ovh.battistella.sillon.data.rating.Rater
 import ovh.battistella.sillon.data.rating.Stars
 import ovh.battistella.sillon.data.repository.PlexRepository
@@ -58,6 +60,11 @@ import ovh.battistella.sillon.data.settings.SavedQueue
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.playback.cache.ListeningCache
 import ovh.battistella.sillon.playback.cache.ListeningCacheKeys
+import ovh.battistella.sillon.playback.continuity.Continuity
+import ovh.battistella.sillon.playback.continuity.ContinuityPlayer
+import ovh.battistella.sillon.playback.continuity.ContinuityRequest
+import ovh.battistella.sillon.playback.continuity.ContinuityTrigger
+import ovh.battistella.sillon.playback.continuity.PublishEvent
 import ovh.battistella.sillon.playback.mystery.MysteryMask
 import ovh.battistella.sillon.playback.mystery.MysterySession
 import ovh.battistella.sillon.playback.mystery.MysteryWatcher
@@ -86,6 +93,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var settings: SettingsStore
     @Inject lateinit var sonosOutput: SonosOutput
     @Inject lateinit var activityWatch: ServerActivityWatch
+    @Inject lateinit var continuity: Continuity
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var mediaSession: MediaLibrarySession? = null
@@ -158,6 +166,7 @@ class PlaybackService : MediaLibraryService() {
 
             override fun onRepeatModeChanged(repeatMode: Int) = refreshButtons()
         })
+        player.addListener(continuityListener(player))
         player.addListener(NeverPlayedRefill(player, scope, neverPlayed))
         val oneStar = { item: MediaItem -> rater.state.value.book.isOneStar(item.mediaId, MediaItems.ratingOf(item)) }
         skipper = OneStarSkipper(
@@ -228,6 +237,8 @@ class PlaybackService : MediaLibraryService() {
                 runCatching { sides.save() }
             }
         }
+        continuityBridge = ContinuityBridge(player, sidePlayer)
+        watchContinuity()
         restoreQueue(sidePlayer)
     }
 
@@ -337,6 +348,7 @@ class PlaybackService : MediaLibraryService() {
             while (player.isPlaying) {
                 delay(QUEUE_SAVE_INTERVAL_MS)
                 saveQueue(player)
+                publish(player, PublishEvent.TICK)
             }
         }
     }
@@ -369,6 +381,8 @@ class PlaybackService : MediaLibraryService() {
     private fun restoreQueue(player: Player) {
         if (!restoreWanted(player)) return
         scope.launch {
+            continuityBridge?.let { continuity.coordinator.check(ContinuityTrigger.OPEN, it) }
+            if (!restoreWanted(player)) return@launch
             val restored = runCatching { libraryTree.resumption { restoreWanted(player) } }
                 .onFailure { Log.w(TAG, "queue restore failed", it) }
                 .getOrNull() ?: return@launch
@@ -380,6 +394,102 @@ class PlaybackService : MediaLibraryService() {
             )
             if (!applies) return@launch
             player.setMediaItems(restored.mediaItems, restored.startIndex, restored.startPositionMs)
+        }
+    }
+
+    private var continuityBridge: ContinuityBridge? = null
+
+    private fun continuityListener(player: Player) = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && !player.playWhenReady) return
+            publish(player, PublishEvent.TRANSITION)
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) {
+                continuity.coordinator.accepted()
+                publish(player, PublishEvent.PLAY)
+            } else if (!player.playWhenReady) {
+                publish(player, PublishEvent.PAUSE, playing = false)
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) publish(player, PublishEvent.STOP, playing = false)
+        }
+    }
+
+    private fun publish(player: Player, event: PublishEvent, playing: Boolean = player.playWhenReady) {
+        if (together.state.value.isActive || sonos != null) return
+        continuity.publisher.publish(event, snapshot(player), playing)
+    }
+
+    private fun watchContinuity() {
+        scope.launch {
+            continuity.requests.collect { request ->
+                val bridge = continuityBridge ?: return@collect
+                when (request) {
+                    ContinuityRequest.FOREGROUND -> continuity.coordinator.check(ContinuityTrigger.FOREGROUND, bridge)
+                    ContinuityRequest.CANCEL -> continuity.coordinator.cancel(bridge)
+                }
+            }
+        }
+        scope.launch {
+            continuity.online.distinctUntilChanged().drop(1).collect { online ->
+                val bridge = continuityBridge ?: return@collect
+                if (online) continuity.coordinator.check(ContinuityTrigger.RECONNECT, bridge)
+            }
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private suspend fun continuedResumption(session: Player): MediaItemsWithStartPosition {
+        continuityBridge?.let { continuity.coordinator.check(ContinuityTrigger.AUTO, it) }
+        if (session.mediaItemCount > 0) {
+            val items = (0 until session.mediaItemCount).map(session::getMediaItemAt)
+            return MediaItemsWithStartPosition(items, session.currentMediaItemIndex, session.currentPosition)
+        }
+        return libraryTree.resumption()
+    }
+
+    private inner class ContinuityBridge(private val phone: Player, private val session: Player) : ContinuityPlayer {
+        override fun isBusy(): Boolean =
+            session.playWhenReady || phone.playWhenReady || together.state.value.isActive || sonos != null
+
+        override fun current(): SavedQueue? = snapshot(phone)
+
+        override suspend fun saved(): SavedQueue? = runCatching { playbackState.load() }.getOrNull()
+
+        @OptIn(UnstableApi::class)
+        override suspend fun adopt(remote: RemotePlaybackState): Boolean {
+            val restored = runCatching { libraryTree.remoteResumption(remote) { !isBusy() } }
+                .onFailure { Log.w(TAG, "continuity adopt failed", it) }
+                .getOrNull() ?: return false
+            if (restored.mediaItems.isEmpty() || isBusy()) return false
+            val plan = runCatching { libraryTree.sidePlanOf(restored.mediaItems) }.getOrNull()
+            if (isBusy()) return false
+            sides.setPlan(plan)
+            session.setMediaItems(restored.mediaItems, restored.startIndex, restored.startPositionMs)
+            return true
+        }
+
+        @OptIn(UnstableApi::class)
+        override suspend fun restore(queue: SavedQueue?) {
+            if (queue == null) {
+                sides.setPlan(null)
+                session.clearMediaItems()
+                return
+            }
+            val restored = runCatching { libraryTree.resumption(queue) { !isBusy() } }
+                .onFailure { Log.w(TAG, "continuity undo failed", it) }
+                .getOrNull() ?: return
+            if (isBusy()) return
+            sides.setPlan(runCatching { libraryTree.sidePlanOf(restored.mediaItems) }.getOrNull())
+            if (restored.mediaItems.isEmpty()) {
+                session.clearMediaItems()
+            } else {
+                session.setMediaItems(restored.mediaItems, restored.startIndex, restored.startPositionMs)
+            }
         }
     }
 
@@ -444,6 +554,8 @@ class PlaybackService : MediaLibraryService() {
     @OptIn(UnstableApi::class)
     override fun onDestroy() {
         activityWatch.playbackRunning(false)
+        exo?.let { publish(it, PublishEvent.STOP, playing = false) }
+        continuityBridge = null
         mediaSession?.player?.let { player ->
             snapshot(player)?.let { queue -> runBlocking { runCatching { playbackState.save(queue) } } }
         }
@@ -455,8 +567,6 @@ class PlaybackService : MediaLibraryService() {
         groupPlayer = null
         sidePlayer = null
         skipper = null
-        // The speaker plays on by itself; Sillon only stops following it, and ends the speaker's own
-        // token (bounded wait: the service is going away).
         sonosHandover?.let { handover -> runBlocking { withTimeoutOrNull(ACCESS_CLOSE_MS) { handover.release() } } }
         sonosHandover = null
         sonosLocks.hold(false)
@@ -493,6 +603,9 @@ class PlaybackService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
+            if (session.isAutoCompanionController(controller) || session.isAutomotiveController(controller)) {
+                continuityBridge?.let { bridge -> scope.launch { continuity.coordinator.check(ContinuityTrigger.AUTO, bridge) } }
+            }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(RatingGate.commands(isTrustedRater(session, controller)))
                 .build()
@@ -684,7 +797,7 @@ class PlaybackService : MediaLibraryService() {
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
-            runCatching { libraryTree.resumption() }.getOrElse {
+            runCatching { continuedResumption(mediaSession.player) }.getOrElse {
                 Log.w(TAG, "onPlaybackResumption failed", it)
                 MediaItemsWithStartPosition(emptyList(), 0, 0L)
             }

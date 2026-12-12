@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import ovh.battistella.sillon.R
+import ovh.battistella.sillon.data.continuity.ContinuityMerge
+import ovh.battistella.sillon.data.continuity.RemotePlaybackState
 import ovh.battistella.sillon.data.plex.PlexMetadata
 import ovh.battistella.sillon.data.repository.NEVER_PLAYED_ALBUMS_STATION
 import ovh.battistella.sillon.data.repository.NEVER_PLAYED_STATION
@@ -25,6 +27,7 @@ import ovh.battistella.sillon.data.repository.PlexRepository
 import ovh.battistella.sillon.data.repository.Station
 import ovh.battistella.sillon.data.repository.neverPlayedModeOf
 import ovh.battistella.sillon.data.settings.PlaybackStateStore
+import ovh.battistella.sillon.data.settings.SavedQueue
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.playback.mystery.MysteryResume
 import ovh.battistella.sillon.playback.mystery.MysterySession
@@ -124,7 +127,31 @@ class MediaLibraryTree @Inject constructor(
     @OptIn(UnstableApi::class)
     suspend fun resumption(proceed: () -> Boolean = { true }): MediaItemsWithStartPosition {
         val saved = playbackState.load() ?: return MediaItemsWithStartPosition(emptyList(), 0, 0L)
+        return resumption(saved, proceed)
+    }
+
+    @OptIn(UnstableApi::class)
+    suspend fun resumption(saved: SavedQueue, proceed: () -> Boolean = { true }): MediaItemsWithStartPosition {
         val tracks = repository.restoreQueue(saved.keys)
+        return itemsOf(saved, tracks, proceed)
+    }
+
+    @OptIn(UnstableApi::class)
+    suspend fun remoteResumption(remote: RemotePlaybackState, proceed: () -> Boolean = { true }): MediaItemsWithStartPosition {
+        val tracks = repository.restoreQueue(remote.keys)
+        val resolved = ContinuityMerge.resolve(remote, tracks.map { it.ratingKey }.toSet())
+            ?: return MediaItemsWithStartPosition(emptyList(), 0, 0L)
+        val saved = remote.toSavedQueue().copy(keys = resolved.keys, index = resolved.index, positionMs = resolved.positionMs)
+        val kept = resolved.keys.toSet()
+        return itemsOf(saved, tracks.filter { it.ratingKey in kept }, proceed)
+    }
+
+    @OptIn(UnstableApi::class)
+    private suspend fun itemsOf(
+        saved: SavedQueue,
+        tracks: List<PlayableTrack>,
+        proceed: () -> Boolean,
+    ): MediaItemsWithStartPosition {
         if (!proceed()) return MediaItemsWithStartPosition(emptyList(), 0, 0L)
         val items = MysteryResume.restore(saved.mystery, tracks, sleeve.labels(), mystery)
         val current = saved.keys.getOrNull(saved.index)
@@ -134,6 +161,14 @@ class MediaLibraryTree @Inject constructor(
         } else {
             MediaItemsWithStartPosition(items, 0, 0L)
         }
+    }
+
+    suspend fun sidePlanOf(items: List<MediaItem>): SidePlan? {
+        if (items.isEmpty() || !settings.listenBySide.first()) return null
+        val albumKeys = items.map { it.mediaMetadata.extras?.getString(MediaItems.EXTRA_ALBUM_KEY) }.distinct()
+        val albumKey = albumKeys.singleOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        val sides = AlbumSides.of(repository.tracksOf(albumKey))
+        return SidePlan.of(sides, items.map { it.mediaId })
     }
 
     private suspend fun resumeItem(): MediaItem? {

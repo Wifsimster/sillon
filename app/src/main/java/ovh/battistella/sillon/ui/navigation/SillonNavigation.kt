@@ -5,6 +5,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Headphones
@@ -45,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -60,6 +64,7 @@ import androidx.navigation.navArgument
 import ovh.battistella.sillon.data.session.Session
 import ovh.battistella.sillon.ui.components.LocalOpenDownloads
 import ovh.battistella.sillon.ui.components.MiniPlayer
+import ovh.battistella.sillon.ui.components.ResumedBanner
 import ovh.battistella.sillon.ui.screens.library.AlbumScreen
 import ovh.battistella.sillon.ui.screens.library.ArtistScreen
 import ovh.battistella.sillon.ui.screens.library.ArtistsScreen
@@ -131,6 +136,14 @@ private fun LibraryNavHost() {
     LaunchedEffect(destination?.route) {
         destination?.route?.takeIf { route -> tabs.any { it.route == route } }?.let { currentTab = it }
     }
+    val continuity: ContinuityViewModel = hiltViewModel()
+    val resumed by continuity.notice.collectAsStateWithLifecycle()
+    var shownResumed by remember { mutableStateOf(resumed) }
+    LaunchedEffect(resumed) { resumed?.let { shownResumed = it } }
+    LifecycleStartEffect(continuity) {
+        continuity.foreground()
+        onStopOrDispose { }
+    }
     val activityEntry: ActivityEntryViewModel = hiltViewModel()
     val activityRequested by activityEntry.openRequested.collectAsStateWithLifecycle()
     LaunchedEffect(activityRequested) {
@@ -144,6 +157,20 @@ private fun LibraryNavHost() {
         bottomBar = {
             if (!onPlayerScreen) {
                 Column {
+                    AnimatedVisibility(
+                        visible = resumed != null,
+                        enter = slideInVertically { it },
+                        exit = slideOutVertically { it },
+                    ) {
+                        shownResumed?.let { notice ->
+                            ResumedBanner(
+                                deviceName = notice.deviceName,
+                                onUndo = continuity::undo,
+                                onDismiss = continuity::dismiss,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                     AnimatedVisibility(
                         visible = player.hasMedia,
                         enter = slideInVertically { it },
