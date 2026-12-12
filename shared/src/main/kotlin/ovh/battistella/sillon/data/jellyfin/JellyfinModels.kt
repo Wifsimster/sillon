@@ -30,6 +30,11 @@ data class JellyfinUser(
 )
 
 @Serializable
+data class JellyfinDisplayPreferences(
+    @SerialName("CustomPrefs") val customPrefs: Map<String, String?> = emptyMap(),
+)
+
+@Serializable
 data class JellyfinMe(
     @SerialName("Policy") val policy: JellyfinPolicy = JellyfinPolicy(),
 )

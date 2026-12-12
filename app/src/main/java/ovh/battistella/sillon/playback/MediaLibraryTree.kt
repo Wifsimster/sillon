@@ -122,9 +122,11 @@ class MediaLibraryTree @Inject constructor(
         playbackState.load()?.let { folder(BrowseNode.Recent, context.getString(R.string.app_name), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) }
 
     @OptIn(UnstableApi::class)
-    suspend fun resumption(): MediaItemsWithStartPosition {
+    suspend fun resumption(proceed: () -> Boolean = { true }): MediaItemsWithStartPosition {
         val saved = playbackState.load() ?: return MediaItemsWithStartPosition(emptyList(), 0, 0L)
-        val items = MysteryResume.restore(saved.mystery, repository.restoreQueue(saved.keys), sleeve.labels(), mystery)
+        val tracks = repository.restoreQueue(saved.keys)
+        if (!proceed()) return MediaItemsWithStartPosition(emptyList(), 0, 0L)
+        val items = MysteryResume.restore(saved.mystery, tracks, sleeve.labels(), mystery)
         val current = saved.keys.getOrNull(saved.index)
         val index = items.indexOfFirst { it.mediaId == current }
         return if (index >= 0) {
