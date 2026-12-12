@@ -54,6 +54,8 @@ class ContinuityCoordinator(
         data class Read(val device: ContinuityDevice, val remote: RemotePlaybackState?) : Gathered
     }
 
+    @Volatile private var deciding = false
+
     suspend fun check(trigger: ContinuityTrigger, player: ContinuityPlayer): CheckResult {
         var held = false
         try {
@@ -65,6 +67,7 @@ class ContinuityCoordinator(
                     Gathered.Read(device, gateway.read())
                 }
             } catch (e: TimeoutCancellationException) {
+                if (!held && deciding) lock.withLock { }
                 return CheckResult.Unreachable
             } catch (e: CancellationException) {
                 throw e
@@ -72,9 +75,13 @@ class ContinuityCoordinator(
                 return CheckResult.Unreachable
             }
             if (gathered !is Gathered.Read) return CheckResult.Skipped
+            deciding = true
             return decide(gathered.device, gathered.remote, player)
         } finally {
-            if (held) lock.unlock()
+            if (held) {
+                deciding = false
+                lock.unlock()
+            }
         }
     }
 

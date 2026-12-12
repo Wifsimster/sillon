@@ -3,6 +3,7 @@ package ovh.battistella.sillon.playback.continuity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -104,6 +105,22 @@ class ContinuityCoordinatorTest {
         assertEquals(CheckResult.Unreachable, result)
         assertEquals(1_500L, testScheduler.currentTime - start)
         reconnect.join()
+    }
+
+    @Test
+    fun `Android Auto waits for an adoption already under way before answering`() = runTest {
+        val remote = remoteState(updatedAt = NOW - 5_000L)
+        gateway.remote = remote
+        gateway.readDelayMs = 1_400L
+        val coordinator = rig().coordinator
+        val player = FakePlayer(savedQueue = localQueue).apply { adoptDelayMs = 1_000L }
+        val connect = launch { coordinator.check(ContinuityTrigger.AUTO, player) }
+        advanceTimeBy(100L)
+
+        assertEquals(CheckResult.Unreachable, coordinator.check(ContinuityTrigger.AUTO, player))
+
+        assertEquals(listOf(remote), player.adopted)
+        connect.join()
     }
 
     @Test
