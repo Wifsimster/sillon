@@ -1,6 +1,7 @@
 package ovh.battistella.sillon.ui.screens.player
 
 import android.graphics.drawable.BitmapDrawable
+import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -117,6 +118,10 @@ fun PlayerScreen(
     val notice by outputViewModel.notice.collectAsStateWithLifecycle()
     var choosingOutput by remember { mutableStateOf(false) }
     var showingQueue by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.radioMessages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    }
     PlayerContent(
         state = state,
         startingRadio = startingRadio,

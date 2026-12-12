@@ -2,6 +2,7 @@ package ovh.battistella.sillon.ui.screens.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -9,13 +10,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import ovh.battistella.sillon.data.rating.RatingSend
 import ovh.battistella.sillon.data.repository.PlexRepository
 import ovh.battistella.sillon.data.wear.SleeveWearRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ovh.battistella.sillon.playback.PlaybackConnection
+import ovh.battistella.sillon.playback.TrackRadio
 import ovh.battistella.sillon.playback.mystery.MysteryLauncher
 import ovh.battistella.sillon.playback.mystery.MysteryMask
 import ovh.battistella.sillon.playback.mystery.MysterySession
@@ -53,14 +55,16 @@ class PlayerViewModel @Inject constructor(
     private val _startingRadio = MutableStateFlow(false)
     val startingRadio = _startingRadio.asStateFlow()
 
+    private val _radioMessages = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val radioMessages = _radioMessages.asSharedFlow()
+
     override fun radioFromCurrent() {
-        val key = state.value.currentKey?.takeIf { it != MysteryMask.HIDDEN_KEY } ?: return
+        if (state.value.currentKey?.takeIf { it != MysteryMask.HIDDEN_KEY } == null) return
         if (_startingRadio.value) return
         _startingRadio.value = true
-        viewModelScope.launch {
-            runCatching { repository.playable(repository.trackRadioTracks(key)) }
-                .onSuccess { playback.replaceUpcoming(it) }
+        playback.startRadio { outcome ->
             _startingRadio.value = false
+            TrackRadio.messageOf(outcome)?.let(_radioMessages::tryEmit)
         }
     }
 

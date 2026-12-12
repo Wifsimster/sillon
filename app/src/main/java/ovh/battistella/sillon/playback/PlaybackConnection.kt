@@ -181,15 +181,12 @@ class PlaybackConnection @Inject constructor(
         }
     }
 
-    fun replaceUpcoming(tracks: List<PlayableTrack>) {
-        withController {
-            val items = tracks.map(MediaItems::from).filter { it.mediaId != currentMediaItem?.mediaId }
-            if (items.isEmpty()) return@withController
-            val next = currentMediaItemIndex + 1
-            if (next < mediaItemCount) removeMediaItems(next, mediaItemCount)
-            shuffleModeEnabled = false
-            addMediaItems(items)
-        }
+    fun startRadio(done: (TrackRadio.Outcome) -> Unit) = withController {
+        val result = sendCustomCommand(SessionCommand(ACTION_RADIO, Bundle.EMPTY), Bundle.EMPTY)
+        result.addListener(
+            { done(TrackRadio.outcomeOf(runCatching { result.get() }.getOrNull())) },
+            MoreExecutors.directExecutor(),
+        )
     }
 
     /** Rates [key] with [stars] (null clears); 1 star on the current track moves on to the next. */
@@ -281,6 +278,7 @@ class PlaybackConnection @Inject constructor(
         const val ACTION_LOVE = "ovh.battistella.sillon.LOVE"
         const val ACTION_DISLIKE = "ovh.battistella.sillon.DISLIKE"
         const val ACTION_REPEAT = "ovh.battistella.sillon.REPEAT"
+        const val ACTION_RADIO = "ovh.battistella.sillon.RADIO"
         const val RATE_KEY = "key"
         const val RATE_STARS = "stars"
     }
