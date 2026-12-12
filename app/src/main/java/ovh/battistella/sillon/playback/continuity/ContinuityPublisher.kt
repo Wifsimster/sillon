@@ -72,7 +72,7 @@ class ContinuityPublisher(
     private fun same(previous: Write, queue: SavedQueue, playing: Boolean, now: Long): Boolean {
         if (previous.queue.keys != queue.keys || previous.queue.index != queue.index || previous.playing != playing) return false
         return if (playing) {
-            now - previous.at < SAME_WINDOW_MS
+            now - previous.at < periodMs
         } else {
             abs(previous.queue.positionMs - queue.positionMs) < SAME_WINDOW_MS
         }

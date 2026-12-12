@@ -66,6 +66,21 @@ class ContinuityPublisherTest {
     }
 
     @Test
+    fun `playback resuming after buffering is not written again before the next minute`() = runTest {
+        val publisher = publisher()
+        publisher.publish(PublishEvent.PLAY, otherQueue, playing = true)
+        runCurrent()
+        repeat(5) { i ->
+            advanceTimeBy(10_000L)
+            val moved = otherQueue.copy(positionMs = otherQueue.positionMs + (i + 1) * 10_000L)
+            assertFalse(publisher.publish(PublishEvent.PLAY, moved, playing = true))
+        }
+        runCurrent()
+
+        assertEquals(1, gateway.writes.size)
+    }
+
+    @Test
     fun `pause and stop are published once, paused`() = runTest {
         val publisher = publisher()
         publisher.publish(PublishEvent.PLAY, otherQueue, playing = true)
