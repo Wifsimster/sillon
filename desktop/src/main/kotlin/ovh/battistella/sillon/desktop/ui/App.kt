@@ -114,6 +114,7 @@ private fun Shell(app: AppState) {
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     TitleStrip()
                     UpdateBanner(app)
+                    ResumedBanner(app)
                     unavailable?.let { reason ->
                         Text(
                             strings.audioUnavailable(reason),

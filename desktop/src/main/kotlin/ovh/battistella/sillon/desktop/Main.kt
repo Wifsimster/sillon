@@ -3,6 +3,7 @@ package ovh.battistella.sillon.desktop
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -48,6 +49,8 @@ import ovh.battistella.sillon.desktop.update.Versions
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -104,6 +107,13 @@ fun main(args: Array<String>) {
             onPreviewKeyEvent = { handleShortcut(it, app) },
         ) {
             window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
+            DisposableEffect(window) {
+                val focus = object : WindowAdapter() {
+                    override fun windowGainedFocus(e: WindowEvent?) = graph.playback.foreground()
+                }
+                window.addWindowFocusListener(focus)
+                onDispose { window.removeWindowFocusListener(focus) }
+            }
             val nativeFrame = remember(window) { mutableStateOf(false) }
             val frame = remember(window) {
                 WindowFrame(

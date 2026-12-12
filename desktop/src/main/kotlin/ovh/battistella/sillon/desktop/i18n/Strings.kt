@@ -231,6 +231,9 @@ interface Strings {
     val signOut: String
     val settingsAbout: String
     fun settingsVersion(version: String): String
+    fun resumedFrom(device: String): String
+    val resumedFromElsewhere: String
+    val resumeUndo: String
 }
 
 object EnglishStrings : Strings {
@@ -484,6 +487,9 @@ object EnglishStrings : Strings {
     override val signOut = "Sign out"
     override val settingsAbout = "About"
     override fun settingsVersion(version: String) = "Sillon $version for desktop"
+    override fun resumedFrom(device: String) = "Picked up from $device"
+    override val resumedFromElsewhere = "Picked up from another device"
+    override val resumeUndo = "Undo"
 }
 
 object FrenchStrings : Strings {
@@ -743,6 +749,9 @@ object FrenchStrings : Strings {
     override val signOut = "Se déconnecter"
     override val settingsAbout = "À propos"
     override fun settingsVersion(version: String) = "Sillon $version pour ordinateur"
+    override fun resumedFrom(device: String) = "Repris depuis $device"
+    override val resumedFromElsewhere = "Repris depuis un autre appareil"
+    override val resumeUndo = "Annuler"
 }
 
 fun stringsFor(locale: Locale = Locale.getDefault()): Strings =

@@ -8,6 +8,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -36,6 +37,9 @@ import ovh.battistella.sillon.desktop.platform.DesktopPrefs
 import ovh.battistella.sillon.desktop.platform.DesktopStorage
 import ovh.battistella.sillon.desktop.platform.JsonDownloadDao
 import ovh.battistella.sillon.desktop.platform.NoTrackCache
+import ovh.battistella.sillon.desktop.player.Continuity
+import ovh.battistella.sillon.desktop.player.DesktopContinuityStore
+import ovh.battistella.sillon.desktop.player.JellyfinNowPlaying
 import ovh.battistella.sillon.desktop.player.Mpv
 import ovh.battistella.sillon.desktop.player.Playback
 import ovh.battistella.sillon.desktop.player.PlayerEngine
@@ -76,13 +80,15 @@ class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
 
     private val sleeveWearCache = SleeveWearCache(storage)
 
+    private val jellyfin = JellyfinApi(client, device)
+
     val repository = PlexRepository(
         api = PlexApi(client, device),
         sessionStore = session,
         downloads = downloadDao,
         settings = settings,
         network = network,
-        jellyfin = JellyfinApi(client, device),
+        jellyfin = jellyfin,
         sleeveWearCache = sleeveWearCache,
         fiveStarsCache = fiveStars,
         listeningCache = NoTrackCache(),
@@ -103,7 +109,15 @@ class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
 
     val downloader = Downloader(downloadDao, repository, client, downloadFiles, scope)
 
-    val playback = Playback(repository, settings, PlaybackStateStore(storage), rater, scope) { listener, skip ->
+    private val continuity = Continuity(
+        remote = JellyfinNowPlaying(jellyfin, { runCatching { repository.endpoint() }.getOrNull() }, session::clientId),
+        store = DesktopContinuityStore(storage),
+        deviceId = session::clientId,
+        deviceName = device.deviceName,
+        online = network::isOnline,
+    )
+
+    val playback = Playback(repository, settings, PlaybackStateStore(storage), rater, scope, continuity) { listener, skip ->
         PlayerEngine(Mpv.create(PlayerEngine.searchDirs()), listener, skip, System.getProperty("sillon.audio.output"))
     }
 
@@ -135,6 +149,7 @@ class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
             runCatching { playback.setVolume(prefs.volume()) }
             playback.state.map { it.volume }.distinctUntilChanged().drop(1).debounce(VOLUME_SAVE_DELAY_MS).collect { prefs.setVolume(it) }
         }
+        scope.launch { network.online.drop(1).filter { it }.collect { playback.reconnected() } }
         updater.start()
         discord.start(scope)
     }
