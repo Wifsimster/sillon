@@ -6,12 +6,32 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
+import java.util.concurrent.atomic.AtomicBoolean
 import ovh.battistella.sillon.data.network.NetworkMonitor
 import javax.inject.Inject
 import javax.inject.Singleton
 
 enum class ContinuityRequest { FOREGROUND, CANCEL }
+
+class ContinuityRequests {
+    private val channel = Channel<ContinuityRequest>(Channel.UNLIMITED)
+    private val foregroundQueued = AtomicBoolean(false)
+
+    val flow: Flow<ContinuityRequest> = channel.receiveAsFlow().onEach {
+        if (it == ContinuityRequest.FOREGROUND) foregroundQueued.set(false)
+    }
+
+    fun foreground() {
+        if (foregroundQueued.compareAndSet(false, true)) channel.trySend(ContinuityRequest.FOREGROUND)
+    }
+
+    fun cancel() {
+        foregroundQueued.set(false)
+        channel.trySend(ContinuityRequest.CANCEL)
+    }
+}
 
 @Singleton
 class Continuity @Inject constructor(
@@ -37,16 +57,12 @@ class Continuity @Inject constructor(
 
     val notice: StateFlow<ResumedNotice?> = coordinator.notice
 
-    private val _requests = Channel<ContinuityRequest>(Channel.BUFFERED)
-    val requests: Flow<ContinuityRequest> = _requests.receiveAsFlow()
+    private val queue = ContinuityRequests()
+    val requests: Flow<ContinuityRequest> = queue.flow
 
-    fun foreground() {
-        _requests.trySend(ContinuityRequest.FOREGROUND)
-    }
+    fun foreground() = queue.foreground()
 
-    fun cancel() {
-        _requests.trySend(ContinuityRequest.CANCEL)
-    }
+    fun cancel() = queue.cancel()
 
     fun dismiss() = coordinator.accepted()
 }
