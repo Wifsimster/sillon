@@ -237,6 +237,18 @@ class PlexApi(
         send(clientId, server, "PUT", "playlists/$playlistKey/items", "uri" to libraryUri(machineId, itemKey))
     }
 
+    suspend fun removeFromPlaylist(clientId: String, server: ServerEndpoint, playlistKey: String, entryId: String) {
+        send(clientId, server, "DELETE", "playlists/$playlistKey/items/$entryId")
+    }
+
+    suspend fun deletePlaylist(clientId: String, server: ServerEndpoint, playlistKey: String) {
+        send(clientId, server, "DELETE", "playlists/$playlistKey")
+    }
+
+    suspend fun deleteItem(clientId: String, server: ServerEndpoint, ratingKey: String) {
+        send(clientId, server, "DELETE", "library/metadata/$ratingKey")
+    }
+
     /** Rates a track on the 0–10 scale (stars × 2); 0 clears the rating, which Plex takes as -1. */
     suspend fun rate(clientId: String, server: ServerEndpoint, ratingKey: String, rating: Int) {
         send(

@@ -108,12 +108,15 @@ data class PlexMetadata(
     @SerialName("Genre") val genres: List<PlexTag> = emptyList(),
     val viewOffset: Long? = null,
     val sessionKey: String? = null,
+    val playlistItemID: JsonPrimitive? = null,
     @SerialName("User") val user: PlexSessionUser? = null,
     @SerialName("Player") val player: PlexPlayer? = null,
     @SerialName("Session") val session: PlexPlaySession? = null,
     @SerialName("TranscodeSession") val transcodeSession: JsonElement? = null,
 ) {
     val artwork: String? get() = thumb ?: composite ?: parentThumb ?: grandparentThumb
+
+    val playlistEntryId: String? get() = playlistItemID?.content?.takeIf { it.isNotBlank() }
 
     val partKey: String? get() = media.firstOrNull()?.parts?.firstOrNull()?.key
 

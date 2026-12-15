@@ -129,6 +129,17 @@ interface Strings {
     val queueMoveDown: String
     val queuePlayNext: String
     val queueAdd: String
+    val cancel: String
+    val delete: String
+    val trackRemoveFromPlaylist: String
+    val trackDelete: String
+    val trackDeleteTitle: String
+    fun trackDeleteBody(title: String): String
+    val playlistDelete: String
+    val playlistDeleteTitle: String
+    fun playlistDeleteBody(title: String): String
+    val deleteFailedTitle: String
+    val deleteRefused: String
     val queueClear: String
     val playerOpen: String
     val playerClose: String
@@ -374,6 +385,19 @@ object EnglishStrings : Strings {
     override val queueMoveDown = "Move down"
     override val queuePlayNext = "Play next"
     override val queueAdd = "Add to queue"
+    override val cancel = "Cancel"
+    override val delete = "Delete"
+    override val trackRemoveFromPlaylist = "Remove from playlist"
+    override val trackDelete = "Delete from library"
+    override val trackDeleteTitle = "Delete this track?"
+    override fun trackDeleteBody(title: String) =
+        "“$title” will be deleted from the server for good, file included. This can't be undone."
+    override val playlistDelete = "Delete playlist"
+    override val playlistDeleteTitle = "Delete this playlist?"
+    override fun playlistDeleteBody(title: String) =
+        "“$title” will be deleted from the server. Its tracks stay in the library."
+    override val deleteFailedTitle = "Nothing was deleted"
+    override val deleteRefused = "The server refused. Check that your account is allowed to delete media on this server."
     override val queueClear = "Clear the queue"
     override val playerOpen = "Open the player"
     override val playerClose = "Close the player"
@@ -630,6 +654,19 @@ object FrenchStrings : Strings {
     override val queueMoveDown = "Descendre"
     override val queuePlayNext = "Lire ensuite"
     override val queueAdd = "Ajouter à la file"
+    override val cancel = "Annuler"
+    override val delete = "Supprimer"
+    override val trackRemoveFromPlaylist = "Retirer de la playlist"
+    override val trackDelete = "Supprimer de la bibliothèque"
+    override val trackDeleteTitle = "Supprimer ce titre ?"
+    override fun trackDeleteBody(title: String) =
+        "« $title » sera supprimé définitivement du serveur, fichier compris. Cette action est irréversible."
+    override val playlistDelete = "Supprimer la playlist"
+    override val playlistDeleteTitle = "Supprimer cette playlist ?"
+    override fun playlistDeleteBody(title: String) =
+        "« $title » sera supprimée du serveur. Ses titres restent dans la bibliothèque."
+    override val deleteFailedTitle = "Rien n'a été supprimé"
+    override val deleteRefused = "Le serveur a refusé. Vérifiez que votre compte a le droit de supprimer des médias sur ce serveur."
     override val queueClear = "Vider la file"
     override val playerOpen = "Ouvrir le lecteur"
     override val playerClose = "Fermer le lecteur"

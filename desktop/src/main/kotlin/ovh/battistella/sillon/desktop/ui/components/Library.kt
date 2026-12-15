@@ -80,6 +80,7 @@ data class TrackUi(
     val rating: Float? = null,
     val stars: Int? = null,
     override val plays: Int? = null,
+    val entryId: String? = null,
 ) : SortableTrack {
     override val sortStars: Float? get() = stars?.toFloat()
 }
@@ -236,13 +237,20 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     showPopularity: Boolean = track.popularity != null,
     showPlays: Boolean = track.plays != null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val strings = LocalStrings.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var menu by remember { mutableStateOf(false) }
     ContextMenuArea(items = {
-        listOf(ContextMenuItem(strings.queuePlayNext, onPlayNext), ContextMenuItem(strings.queueAdd, onAddToQueue))
+        listOfNotNull(
+            ContextMenuItem(strings.queuePlayNext, onPlayNext),
+            ContextMenuItem(strings.queueAdd, onAddToQueue),
+            onRemoveFromPlaylist?.let { ContextMenuItem(strings.trackRemoveFromPlaylist, it) },
+            onDelete?.let { ContextMenuItem(strings.trackDelete, it) },
+        )
     }) {
         Row(
             modifier
@@ -350,6 +358,19 @@ fun TrackRow(
                         menu = false
                         onAddToQueue()
                     })
+                    if (onRemoveFromPlaylist != null || onDelete != null) HorizontalDivider()
+                    if (onRemoveFromPlaylist != null) {
+                        DropdownMenuItem(text = { Text(strings.trackRemoveFromPlaylist) }, onClick = {
+                            menu = false
+                            onRemoveFromPlaylist()
+                        })
+                    }
+                    if (onDelete != null) {
+                        DropdownMenuItem(text = { Text(strings.trackDelete, color = MaterialTheme.colorScheme.error) }, onClick = {
+                            menu = false
+                            onDelete()
+                        })
+                    }
                 }
             }
         }
