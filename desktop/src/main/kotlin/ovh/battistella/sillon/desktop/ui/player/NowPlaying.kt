@@ -3,6 +3,10 @@ package ovh.battistella.sillon.desktop.ui.player
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +55,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import coil3.compose.LocalPlatformContext
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
@@ -65,9 +72,41 @@ import ovh.battistella.sillon.data.settings.HiddenArtists
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.ui.AppState
 import ovh.battistella.sillon.desktop.ui.DragArea
+import ovh.battistella.sillon.desktop.ui.Screen
 import ovh.battistella.sillon.desktop.ui.components.Cover
 import ovh.battistella.sillon.desktop.ui.components.Wear
 import ovh.battistella.sillon.playback.PlayableTrack
+
+@Composable
+private fun Byline(app: AppState, track: PlayableTrack, artistKey: String?) {
+    val style = MaterialTheme.typography.titleMedium
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val album = track.album?.takeUnless { it.isBlank() || it.equals(track.title, ignoreCase = true) }
+    val artist = track.artist?.takeIf { it.isNotBlank() }
+    if (artist == null || artistKey == null) {
+        Text(byline(track), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            artist,
+            Modifier.weight(1f, fill = false)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .hoverable(hover)
+                .clickable { app.open(Screen.Artist(artistKey)) },
+            style = style,
+            color = if (hovered) MaterialTheme.colorScheme.onSurface else color,
+            textDecoration = if (hovered) TextDecoration.Underline else null,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (album != null) {
+            Text(" · $album", Modifier.weight(1f, fill = false), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 
 @Composable
 fun NowPlaying(app: AppState) {
@@ -86,6 +125,7 @@ fun NowPlaying(app: AppState) {
     var lyrics by remember { mutableStateOf<List<String>?>(null) }
     var startingRadio by remember { mutableStateOf(false) }
     var waveform by remember { mutableStateOf<List<Float>>(emptyList()) }
+    var artistKey by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(track?.artworkUrl) {
         tint = track?.artworkUrl?.let { url ->
             runCatching {
@@ -116,6 +156,11 @@ fun NowPlaying(app: AppState) {
         waveform = emptyList()
         val key = track?.ratingKey ?: return@LaunchedEffect
         waveform = app.graph.waveforms.of(key)
+    }
+    LaunchedEffect(track?.ratingKey) {
+        artistKey = null
+        val key = track?.ratingKey ?: return@LaunchedEffect
+        artistKey = runCatching { repository.artistKeyOf(key) }.getOrNull()
     }
     LaunchedEffect(track?.ratingKey) {
         lyrics = null
@@ -165,13 +210,7 @@ fun NowPlaying(app: AppState) {
                     )
                     Spacer(Modifier.height(32.dp))
                     Text(track.title, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        byline(track),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Byline(app, track, artistKey)
                     Spacer(Modifier.height(16.dp))
                     RatingStars(app, 28.dp)
                     val notice = when {

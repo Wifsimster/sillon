@@ -159,6 +159,7 @@ fun JellyfinItem.toMetadata(): PlexMetadata {
         title = name,
         parentRatingKey = albumId,
         parentTitle = if (type == "MusicAlbum") albumArtist else album,
+        grandparentRatingKey = albumArtists.firstOrNull()?.id?.takeIf { it.isNotBlank() },
         grandparentTitle = albumArtist,
         originalTitle = trackArtist,
         index = indexNumber,

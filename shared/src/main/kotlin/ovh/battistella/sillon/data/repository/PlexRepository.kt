@@ -325,6 +325,22 @@ class PlexRepository @Inject constructor(
         return stationTracks(libraryRadio)
     }
 
+    suspend fun artistKeyOf(trackKey: String): String? {
+        val track = metadata(trackKey) ?: return null
+        val performer = onServer(
+            plex = { clientId, server ->
+                val section = currentMusicSection()
+                section?.let { s ->
+                    performers(track.originalTitle).firstNotNullOfOrNull { name ->
+                        runCatching { api.artistNamed(clientId, server, s.key, name) }.getOrNull()
+                    }
+                }?.ratingKey?.takeIf { it.isNotBlank() }
+            },
+            jellyfin = { _, _ -> null },
+        )
+        return performer ?: track.grandparentRatingKey?.takeIf { it.isNotBlank() && !isCompilationArtist(track.grandparentTitle) }
+    }
+
     suspend fun artistRadioTracks(artistKey: String): List<PlexMetadata> {
         val machineId = currentServer().machineId
         return drawn(
