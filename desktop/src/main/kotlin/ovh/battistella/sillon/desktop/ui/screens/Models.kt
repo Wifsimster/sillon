@@ -52,7 +52,6 @@ fun popularityOf(tracks: List<PlexMetadata>): Map<String, Float> {
 fun PlexMetadata.toTrackUi(number: Int?, artist: String?, popularity: Map<String, Float> = emptyMap()) =
     TrackUi(ratingKey, number, title, artist, duration, popularity[ratingKey], userRating, plays = viewCount)
 
-/** Why a deletion didn't happen: the server said no ([refused]), or something else went wrong ([message]). */
 data class DeleteFailure(val refused: Boolean, val message: String)
 
 fun Throwable.toDeleteFailure() = DeleteFailure(
@@ -60,7 +59,6 @@ fun Throwable.toDeleteFailure() = DeleteFailure(
     message = message ?: javaClass.simpleName,
 )
 
-/** Deletes a track from the server for good, then from what's coming up in the queue and from the downloads. */
 suspend fun AppGraph.deleteTrack(trackKey: String) {
     repository.deleteTrack(trackKey)
     playback.dropUpcoming { it.ratingKey == trackKey }
@@ -305,7 +303,6 @@ class CollectionModel(
     private suspend fun fresh(): List<PlayableTrack> =
         runCatching { repository.playable(tracks.value) }.getOrDefault(playable).ifEmpty { playable }
 
-    /** Takes one entry out of the playlist shown; the track stays in the library. */
     fun removeFromPlaylist(entryId: String, onRemoved: () -> Unit = {}) {
         if (kind != CollectionKind.PLAYLIST) return
         scope.launch {
@@ -318,7 +315,6 @@ class CollectionModel(
         }
     }
 
-    /** Deletes a track from the server, file included. */
     fun deleteTrack(trackKey: String, onDeleted: () -> Unit = {}) {
         scope.launch {
             runCatching { graph.deleteTrack(trackKey) }
@@ -330,7 +326,6 @@ class CollectionModel(
         }
     }
 
-    /** Deletes the playlist shown from the server; its tracks stay in the library. */
     fun deletePlaylist(onDeleted: () -> Unit) {
         if (kind != CollectionKind.PLAYLIST) return
         scope.launch {
@@ -344,7 +339,6 @@ class CollectionModel(
         _deleteFailure.value = null
     }
 
-    /** Drops from the screen the tracks the server no longer lists here, without loading it all again. */
     private fun keep(matches: (PlexMetadata) -> Boolean) {
         val kept = tracks.value.filter(matches)
         val gone = tracks.value.filterNot(matches).map { it.ratingKey }.toSet() - kept.map { it.ratingKey }.toSet()
@@ -651,7 +645,6 @@ class SearchModel(private val graph: AppGraph, private val scope: CoroutineScope
         scope.launch { runCatching { graph.playback.addToQueue(playable(trackKey)) } }
     }
 
-    /** Deletes a track from the server, file included, and from the results shown. */
     fun deleteTrack(trackKey: String) {
         scope.launch {
             runCatching { graph.deleteTrack(trackKey) }

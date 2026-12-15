@@ -85,7 +85,6 @@ fun Message(
     }
 }
 
-/** Asks before something is deleted for good; [confirm] is the destructive button. */
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val strings = LocalStrings.current

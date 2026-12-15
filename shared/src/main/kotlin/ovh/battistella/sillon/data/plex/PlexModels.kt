@@ -108,7 +108,6 @@ data class PlexMetadata(
     @SerialName("Genre") val genres: List<PlexTag> = emptyList(),
     val viewOffset: Long? = null,
     val sessionKey: String? = null,
-    /** In a playlist's items: the entry itself (a number on Plex, an id on Jellyfin), which a track listed twice has twice. */
     val playlistItemID: JsonPrimitive? = null,
     @SerialName("User") val user: PlexSessionUser? = null,
     @SerialName("Player") val player: PlexPlayer? = null,

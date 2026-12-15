@@ -80,7 +80,6 @@ data class TrackUi(
     val rating: Float? = null,
     val stars: Int? = null,
     override val plays: Int? = null,
-    /** The track's entry in the playlist shown, when it can be taken out of it. */
     val entryId: String? = null,
 ) : SortableTrack {
     override val sortStars: Float? get() = stars?.toFloat()

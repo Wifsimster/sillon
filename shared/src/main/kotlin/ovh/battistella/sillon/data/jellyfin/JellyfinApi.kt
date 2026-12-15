@@ -149,7 +149,6 @@ class JellyfinApi(
         post(url, deviceId, server.token, "")
     }
 
-    /** Takes entries ([PlexMetadata.playlistEntryId]) out of a playlist; the tracks stay in the library. */
     suspend fun removeFromPlaylist(server: ServerEndpoint, deviceId: String, playlistId: String, entryIds: List<String>) {
         val url = serverUrl(server, "Playlists/$playlistId/Items").newBuilder()
             .addQueryParameter("entryIds", entryIds.joinToString(","))
@@ -157,7 +156,6 @@ class JellyfinApi(
         send("DELETE", url, deviceId, server.token)
     }
 
-    /** Deletes an item from the server: a playlist, or a track with its file (the user needs the right to delete). */
     suspend fun deleteItem(server: ServerEndpoint, deviceId: String, id: String) {
         send("DELETE", serverUrl(server, "Items/$id"), deviceId, server.token)
     }

@@ -103,7 +103,6 @@ fun SectionGridScreen(app: AppState, entry: StackEntry, artists: Boolean) {
 
 private fun StackEntry.playlistsModel(app: AppState) = model("playlists") { scope -> PlaylistsModel(app.graph, scope) }
 
-/** Loads the playlists grid again, wherever it sits in the stack, after a playlist changed or went away. */
 private fun AppState.reloadPlaylists() {
     stack.filter { it.screen == Screen.Playlists }.forEach { it.playlistsModel(this).load() }
 }

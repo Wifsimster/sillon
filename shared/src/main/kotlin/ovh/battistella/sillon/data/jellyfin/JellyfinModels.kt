@@ -99,7 +99,6 @@ data class JellyfinItem(
     @SerialName("UserData") val userData: JellyfinUserData? = null,
     @SerialName("NormalizationGain") val normalizationGain: Float? = null,
     @SerialName("Genres") val genres: List<String> = emptyList(),
-    /** Only in a playlist's items. */
     @SerialName("PlaylistItemId") val playlistItemId: String? = null,
     @SerialName("AlbumArtists") val albumArtists: List<JellyfinNameId> = emptyList(),
     /** Only when asked for (`fields=MediaSources`). */

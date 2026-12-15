@@ -237,7 +237,6 @@ class PlexApi(
         send(clientId, server, "PUT", "playlists/$playlistKey/items", "uri" to libraryUri(machineId, itemKey))
     }
 
-    /** Takes one entry ([PlexMetadata.playlistEntryId]) out of a playlist; the track stays in the library. */
     suspend fun removeFromPlaylist(clientId: String, server: ServerEndpoint, playlistKey: String, entryId: String) {
         send(clientId, server, "DELETE", "playlists/$playlistKey/items/$entryId")
     }
@@ -246,7 +245,6 @@ class PlexApi(
         send(clientId, server, "DELETE", "playlists/$playlistKey")
     }
 
-    /** Deletes an item and its files from the library. The server refuses unless media deletion is allowed. */
     suspend fun deleteItem(clientId: String, server: ServerEndpoint, ratingKey: String) {
         send(clientId, server, "DELETE", "library/metadata/$ratingKey")
     }
