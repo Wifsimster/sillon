@@ -77,7 +77,6 @@ import ovh.battistella.sillon.desktop.ui.components.Cover
 import ovh.battistella.sillon.desktop.ui.components.Wear
 import ovh.battistella.sillon.playback.PlayableTrack
 
-/** Artist · album under the title; the artist opens their page once the server says which one it is. */
 @Composable
 private fun Byline(app: AppState, track: PlayableTrack, artistKey: String?) {
     val style = MaterialTheme.typography.titleMedium

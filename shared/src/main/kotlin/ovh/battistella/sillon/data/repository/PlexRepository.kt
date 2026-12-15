@@ -325,10 +325,6 @@ class PlexRepository @Inject constructor(
         return stationTracks(libraryRadio)
     }
 
-    /**
-     * The artist page to open for a track: the first credited performer found in the library,
-     * else the album artist unless the album is a compilation. Null when neither is known.
-     */
     suspend fun artistKeyOf(trackKey: String): String? {
         val track = metadata(trackKey) ?: return null
         val performer = onServer(
