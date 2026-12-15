@@ -2,6 +2,7 @@ package ovh.battistella.sillon.data.jellyfin
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
 import ovh.battistella.sillon.data.plex.PlexDirectory
 import ovh.battistella.sillon.data.plex.PlexMedia
 import ovh.battistella.sillon.data.plex.PlexMetadata
@@ -98,6 +99,8 @@ data class JellyfinItem(
     @SerialName("UserData") val userData: JellyfinUserData? = null,
     @SerialName("NormalizationGain") val normalizationGain: Float? = null,
     @SerialName("Genres") val genres: List<String> = emptyList(),
+    /** Only in a playlist's items. */
+    @SerialName("PlaylistItemId") val playlistItemId: String? = null,
     @SerialName("AlbumArtists") val albumArtists: List<JellyfinNameId> = emptyList(),
     /** Only when asked for (`fields=MediaSources`). */
     @SerialName("MediaSources") val mediaSources: List<JellyfinMediaSource> = emptyList(),
@@ -170,6 +173,7 @@ fun JellyfinItem.toMetadata(): PlexMetadata {
         viewCount = userData?.playCount,
         lastViewedAt = parseServerDate(userData?.lastPlayedDate)?.div(1_000),
         normalizationGain = normalizationGain,
+        playlistItemID = playlistItemId?.let(::JsonPrimitive),
         media = if (type == "Audio") {
             val audio = mediaSources.firstOrNull()?.streams?.firstOrNull { it.type == "Audio" }
             val streams = audio?.let {

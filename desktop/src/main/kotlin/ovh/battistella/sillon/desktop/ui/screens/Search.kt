@@ -27,8 +27,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -49,7 +51,10 @@ import ovh.battistella.sillon.desktop.ui.components.Message
 import ovh.battistella.sillon.desktop.ui.components.Tile
 import ovh.battistella.sillon.desktop.ui.components.TileUi
 import ovh.battistella.sillon.desktop.ui.components.TrackListHeader
+import ovh.battistella.sillon.desktop.ui.components.ConfirmDialog
+import ovh.battistella.sillon.desktop.ui.components.NoticeDialog
 import ovh.battistella.sillon.desktop.ui.components.TrackRow
+import ovh.battistella.sillon.desktop.ui.components.TrackUi
 import ovh.battistella.sillon.desktop.ui.components.Wear
 
 @Composable
@@ -66,6 +71,27 @@ fun SearchScreen(app: AppState, entry: StackEntry) {
     val ratings by app.graph.playback.ratings.collectAsState()
     val trackOrder by remember { app.graph.settings.trackSort(SEARCH_SORT).map(::decodeTrackOrder) }.collectAsState(null)
     val saving = rememberCoroutineScope()
+    val deleteFailure by model.deleteFailure.collectAsState()
+    var trackToDelete by remember { mutableStateOf<TrackUi?>(null) }
+    trackToDelete?.let { track ->
+        ConfirmDialog(
+            title = strings.trackDeleteTitle,
+            text = strings.trackDeleteBody(track.title),
+            confirm = strings.delete,
+            onConfirm = {
+                trackToDelete = null
+                model.deleteTrack(track.key)
+            },
+            onDismiss = { trackToDelete = null },
+        )
+    }
+    deleteFailure?.let { failure ->
+        NoticeDialog(
+            title = strings.deleteFailedTitle,
+            text = if (failure.refused) strings.deleteRefused else strings.errorGeneric(failure.message),
+            onDismiss = model::dismissDeleteFailure,
+        )
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     DisposableEffect(Unit) { onDispose { app.typing = false } }
@@ -138,6 +164,7 @@ fun SearchScreen(app: AppState, entry: StackEntry) {
                                 modifier = Modifier.padding(horizontal = 16.dp),
                                 showPopularity = showPopularity,
                                 showPlays = showPlays,
+                                onDelete = { trackToDelete = track },
                             )
                         }
                     }

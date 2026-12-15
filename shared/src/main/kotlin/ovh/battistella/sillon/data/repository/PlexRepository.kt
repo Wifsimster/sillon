@@ -484,6 +484,24 @@ class PlexRepository @Inject constructor(
         jellyfin = { deviceId, server -> jellyfin.playlistItems(server, deviceId, ratingKey) },
     )
 
+    /** Takes one entry of a playlist out ([PlexMetadata.playlistEntryId]); the track stays in the library. */
+    suspend fun removeFromPlaylist(playlistKey: String, entryId: String) = onServer(
+        plex = { clientId, server -> api.removeFromPlaylist(clientId, server, playlistKey, entryId) },
+        jellyfin = { deviceId, server -> jellyfin.removeFromPlaylist(server, deviceId, playlistKey, listOf(entryId)) },
+    )
+
+    /** Deletes a playlist from the server; its tracks stay in the library. */
+    suspend fun deletePlaylist(playlistKey: String) = onServer(
+        plex = { clientId, server -> api.deletePlaylist(clientId, server, playlistKey) },
+        jellyfin = { deviceId, server -> jellyfin.deleteItem(server, deviceId, playlistKey) },
+    )
+
+    /** Deletes a track and its file from the server, for good. Throws when the server refuses. */
+    suspend fun deleteTrack(ratingKey: String) = onServer(
+        plex = { clientId, server -> api.deleteItem(clientId, server, ratingKey) },
+        jellyfin = { deviceId, server -> jellyfin.deleteItem(server, deviceId, ratingKey) },
+    )
+
     suspend fun addAlbumToPlaylist(albumKey: String, playlistTitle: String): Boolean {
         val machineId = currentServer().machineId
         return onServer(

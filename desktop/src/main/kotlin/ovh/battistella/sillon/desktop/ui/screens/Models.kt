@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
+import ovh.battistella.sillon.data.plex.PlexHttpException
 import ovh.battistella.sillon.data.plex.PlexMetadata
 import ovh.battistella.sillon.data.rating.withoutOneStarDownloads
 import ovh.battistella.sillon.data.repository.LibraryShuffle
@@ -50,6 +51,21 @@ fun popularityOf(tracks: List<PlexMetadata>): Map<String, Float> {
 
 fun PlexMetadata.toTrackUi(number: Int?, artist: String?, popularity: Map<String, Float> = emptyMap()) =
     TrackUi(ratingKey, number, title, artist, duration, popularity[ratingKey], userRating, plays = viewCount)
+
+/** Why a deletion didn't happen: the server said no ([refused]), or something else went wrong ([message]). */
+data class DeleteFailure(val refused: Boolean, val message: String)
+
+fun Throwable.toDeleteFailure() = DeleteFailure(
+    refused = this is PlexHttpException && (code == 401 || code == 403),
+    message = message ?: javaClass.simpleName,
+)
+
+/** Deletes a track from the server for good, then from what's coming up in the queue and from the downloads. */
+suspend fun AppGraph.deleteTrack(trackKey: String) {
+    repository.deleteTrack(trackKey)
+    playback.dropUpcoming { it.ratingKey == trackKey }
+    runCatching { downloader.delete(repository.currentServerId(), listOf(trackKey)) }
+}
 
 data class SectionGridUi(val sectionTitle: String?, val tiles: List<TileUi>?)
 
@@ -212,6 +228,8 @@ class CollectionModel(
     val downloadStatus = _downloadStatus.asStateFlow()
     private val tracks = MutableStateFlow<List<PlexMetadata>>(emptyList())
     private var playable: List<PlayableTrack> = emptyList()
+    private val _deleteFailure = MutableStateFlow<DeleteFailure?>(null)
+    val deleteFailure = _deleteFailure.asStateFlow()
 
     init {
         load()
@@ -258,7 +276,7 @@ class CollectionModel(
                 Collection(
                     CollectionUi(
                         p?.title.orEmpty(), null, null, null, repository.artworkUrl(server, p?.artwork, HEADER_ART_PX),
-                        list.mapIndexed { i, t -> t.toTrackUi(i + 1, t.trackArtist, pop) },
+                        playlistRows(list, pop),
                     ),
                     list,
                     null,
@@ -281,8 +299,69 @@ class CollectionModel(
         }
     }
 
+    private fun playlistRows(list: List<PlexMetadata>, popularity: Map<String, Float>): List<TrackUi> =
+        list.mapIndexed { i, t -> t.toTrackUi(i + 1, t.trackArtist, popularity).copy(entryId = t.playlistEntryId) }
+
     private suspend fun fresh(): List<PlayableTrack> =
         runCatching { repository.playable(tracks.value) }.getOrDefault(playable).ifEmpty { playable }
+
+    /** Takes one entry out of the playlist shown; the track stays in the library. */
+    fun removeFromPlaylist(entryId: String, onRemoved: () -> Unit = {}) {
+        if (kind != CollectionKind.PLAYLIST) return
+        scope.launch {
+            runCatching { repository.removeFromPlaylist(key, entryId) }
+                .onSuccess {
+                    keep { it.playlistEntryId != entryId }
+                    onRemoved()
+                }
+                .onFailure { _deleteFailure.value = it.toDeleteFailure() }
+        }
+    }
+
+    /** Deletes a track from the server, file included. */
+    fun deleteTrack(trackKey: String, onDeleted: () -> Unit = {}) {
+        scope.launch {
+            runCatching { graph.deleteTrack(trackKey) }
+                .onSuccess {
+                    keep { it.ratingKey != trackKey }
+                    onDeleted()
+                }
+                .onFailure { _deleteFailure.value = it.toDeleteFailure() }
+        }
+    }
+
+    /** Deletes the playlist shown from the server; its tracks stay in the library. */
+    fun deletePlaylist(onDeleted: () -> Unit) {
+        if (kind != CollectionKind.PLAYLIST) return
+        scope.launch {
+            runCatching { repository.deletePlaylist(key) }
+                .onSuccess { onDeleted() }
+                .onFailure { _deleteFailure.value = it.toDeleteFailure() }
+        }
+    }
+
+    fun dismissDeleteFailure() {
+        _deleteFailure.value = null
+    }
+
+    /** Drops from the screen the tracks the server no longer lists here, without loading it all again. */
+    private fun keep(matches: (PlexMetadata) -> Boolean) {
+        val kept = tracks.value.filter(matches)
+        val gone = tracks.value.filterNot(matches).map { it.ratingKey }.toSet() - kept.map { it.ratingKey }.toSet()
+        tracks.value = kept
+        playable = playable.filter { it.ratingKey !in gone }
+        val ui = (_state.value as? Load.Ready)?.value ?: return
+        val rows = if (kind == CollectionKind.PLAYLIST) {
+            playlistRows(kept, ui.tracks.associate { it.key to it.popularity }.filterNotNullValues())
+        } else {
+            val keys = kept.map { it.ratingKey }.toSet()
+            ui.tracks.filter { it.key in keys }
+        }
+        _state.value = Load.Ready(ui.copy(tracks = rows))
+    }
+
+    private fun <K, V : Any> Map<K, V?>.filterNotNullValues(): Map<K, V> =
+        mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
 
     /** Plays the collection; [order] (track keys, as shown on screen) overrides the server order, e.g. when sorted by stars. */
     fun play(trackKey: String?, order: List<String>? = null) {
@@ -471,6 +550,8 @@ class SearchModel(private val graph: AppGraph, private val scope: CoroutineScope
     val recent = _recent.asStateFlow()
     private var job: Job? = null
     private var found: List<PlexMetadata> = emptyList()
+    private val _deleteFailure = MutableStateFlow<DeleteFailure?>(null)
+    val deleteFailure = _deleteFailure.asStateFlow()
     private val _shelves = MutableStateFlow<List<ShelfUi>>(emptyList())
     val shelves = _shelves.asStateFlow()
     private val _startingShelf = MutableStateFlow<String?>(null)
@@ -568,6 +649,23 @@ class SearchModel(private val graph: AppGraph, private val scope: CoroutineScope
 
     fun addToQueue(trackKey: String) {
         scope.launch { runCatching { graph.playback.addToQueue(playable(trackKey)) } }
+    }
+
+    /** Deletes a track from the server, file included, and from the results shown. */
+    fun deleteTrack(trackKey: String) {
+        scope.launch {
+            runCatching { graph.deleteTrack(trackKey) }
+                .onSuccess {
+                    found = found.filter { it.ratingKey != trackKey }
+                    val shown = (_results.value as? Load.Ready)?.value ?: return@onSuccess
+                    _results.value = Load.Ready(shown.copy(tracks = shown.tracks.filter { it.key != trackKey }))
+                }
+                .onFailure { _deleteFailure.value = it.toDeleteFailure() }
+        }
+    }
+
+    fun dismissDeleteFailure() {
+        _deleteFailure.value = null
     }
 
     private companion object {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.PlayArrow
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -34,8 +36,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,10 +53,14 @@ import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.ui.AppState
 import ovh.battistella.sillon.desktop.ui.Screen
 import ovh.battistella.sillon.desktop.ui.StackEntry
+import ovh.battistella.sillon.desktop.ui.components.ConfirmDialog
 import ovh.battistella.sillon.desktop.ui.components.Cover
+import ovh.battistella.sillon.desktop.ui.components.Load
 import ovh.battistella.sillon.desktop.ui.components.LoadContent
 import ovh.battistella.sillon.desktop.ui.components.Message
+import ovh.battistella.sillon.desktop.ui.components.NoticeDialog
 import ovh.battistella.sillon.desktop.ui.components.TileGrid
+import ovh.battistella.sillon.desktop.ui.components.Tooltip
 import ovh.battistella.sillon.desktop.ui.components.TrackListHeader
 import ovh.battistella.sillon.desktop.ui.components.TrackRow
 import ovh.battistella.sillon.desktop.ui.components.TrackUi
@@ -93,10 +101,17 @@ fun SectionGridScreen(app: AppState, entry: StackEntry, artists: Boolean) {
     }
 }
 
+private fun StackEntry.playlistsModel(app: AppState) = model("playlists") { scope -> PlaylistsModel(app.graph, scope) }
+
+/** Loads the playlists grid again, wherever it sits in the stack, after a playlist changed or went away. */
+private fun AppState.reloadPlaylists() {
+    stack.filter { it.screen == Screen.Playlists }.forEach { it.playlistsModel(this).load() }
+}
+
 @Composable
 fun PlaylistsScreen(app: AppState, entry: StackEntry) {
     val strings = LocalStrings.current
-    val model = entry.model("playlists") { scope -> PlaylistsModel(app.graph, scope) }
+    val model = entry.playlistsModel(app)
     val state by model.state.collectAsState()
     LoadContent(state, model::load) { tiles ->
         if (tiles.isEmpty()) {
@@ -166,6 +181,44 @@ fun CollectionScreen(app: AppState, entry: StackEntry, kind: CollectionKind, key
     val listId = "${kind.name.lowercase()}_$key"
     val order by remember(listId) { prefs.trackSort(listId).map(::decodeTrackOrder) }.collectAsState(null)
     val saving = rememberCoroutineScope()
+    val deleteFailure by model.deleteFailure.collectAsState()
+    var trackToDelete by remember { mutableStateOf<TrackUi?>(null) }
+    var deletingPlaylist by remember { mutableStateOf(false) }
+    val playlistTitle = (state as? Load.Ready)?.value?.title.orEmpty()
+    trackToDelete?.let { track ->
+        ConfirmDialog(
+            title = strings.trackDeleteTitle,
+            text = strings.trackDeleteBody(track.title),
+            confirm = strings.delete,
+            onConfirm = {
+                trackToDelete = null
+                model.deleteTrack(track.key) { if (kind == CollectionKind.PLAYLIST) app.reloadPlaylists() }
+            },
+            onDismiss = { trackToDelete = null },
+        )
+    }
+    if (deletingPlaylist) {
+        ConfirmDialog(
+            title = strings.playlistDeleteTitle,
+            text = strings.playlistDeleteBody(playlistTitle),
+            confirm = strings.delete,
+            onConfirm = {
+                deletingPlaylist = false
+                model.deletePlaylist {
+                    if (app.current === entry) app.back()
+                    app.reloadPlaylists()
+                }
+            },
+            onDismiss = { deletingPlaylist = false },
+        )
+    }
+    deleteFailure?.let { failure ->
+        NoticeDialog(
+            title = strings.deleteFailedTitle,
+            text = if (failure.refused) strings.deleteRefused else strings.errorGeneric(failure.message),
+            onDismiss = model::dismissDeleteFailure,
+        )
+    }
     LoadContent(state, model::load) { ui ->
         val rated = ui.tracks.map { it.copy(stars = ratings.book.starsOf(it.key, it.rating)) }
         val shown = remember(rated, order) { rated.sortedBy(order) }
@@ -207,6 +260,13 @@ fun CollectionScreen(app: AppState, entry: StackEntry, kind: CollectionKind, key
                                 Text(strings.shuffle)
                             }
                             DownloadButton(downloads, model::download, model::removeDownload)
+                            if (kind == CollectionKind.PLAYLIST) {
+                                Tooltip(strings.playlistDelete) {
+                                    IconButton(onClick = { deletingPlaylist = true }) {
+                                        Icon(Icons.Filled.DeleteOutline, strings.playlistDelete)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -234,6 +294,10 @@ fun CollectionScreen(app: AppState, entry: StackEntry, kind: CollectionKind, key
                     onAddToQueue = { model.addToQueue(track.key) },
                     showPopularity = showPopularity,
                     showPlays = showPlays,
+                    onRemoveFromPlaylist = track.entryId?.let { entryId ->
+                        { model.removeFromPlaylist(entryId) { app.reloadPlaylists() } }
+                    },
+                    onDelete = { trackToDelete = track },
                 )
             }
         }
