@@ -156,6 +156,50 @@ class ContinuityTest {
     }
 
     @Test
+    fun `starting playback publishes once, then at most every minute`() = runTest {
+        val remote = FakeRemote()
+        var time = now
+        val sync = Continuity(remote, FakeStore(), { me }, "PC-BUREAU", { true }, { time }, Continuity.READ_TIMEOUT_MS).apply { arm() }
+
+        sync.publish(local, playing = true, start = true)
+        assertEquals(1, remote.writes.size)
+
+        time += 30_000
+        sync.publish(local, playing = true, start = true)
+        assertEquals(1, remote.writes.size)
+
+        time += 31_000
+        sync.publish(local, playing = true, start = true)
+        assertEquals(2, remote.writes.size)
+
+        sync.publish(local.copy(index = 2), playing = true, start = true)
+        assertEquals(3, remote.writes.size)
+    }
+
+    @Test
+    fun `starting playback right after a track change is not written twice`() = runTest {
+        val remote = FakeRemote()
+        val sync = continuity(remote, FakeStore()).apply { arm() }
+
+        sync.publish(local, playing = true)
+        sync.publish(local, playing = true, start = true)
+
+        assertEquals(1, remote.writes.size)
+    }
+
+    @Test
+    fun `resuming right after a pause publishes that it plays again`() = runTest {
+        val remote = FakeRemote()
+        val sync = continuity(remote, FakeStore()).apply { arm() }
+
+        sync.publish(local, playing = false)
+        sync.publish(local, playing = true, start = true)
+
+        assertEquals(2, remote.writes.size)
+        assertEquals(true, remote.writes.last().playing)
+    }
+
+    @Test
     fun `offline, the change is stamped locally and the write waits`() = runTest {
         val remote = FakeRemote()
         val store = FakeStore()

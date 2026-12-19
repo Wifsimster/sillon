@@ -48,17 +48,44 @@ class ContinuityCoordinator(
     private val _notice = MutableStateFlow<ResumedNotice?>(null)
     val notice: StateFlow<ResumedNotice?> = _notice.asStateFlow()
 
-    suspend fun check(trigger: ContinuityTrigger, player: ContinuityPlayer): CheckResult = lock.withLock {
-        val device = attempt { gateway.device() } ?: return@withLock CheckResult.Skipped
-        val remote = try {
-            withTimeout(trigger.deadlineMs) { gateway.read() }
-        } catch (e: TimeoutCancellationException) {
-            return@withLock CheckResult.Unreachable
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return@withLock CheckResult.Unreachable
+    private sealed interface Gathered {
+        data object Skipped : Gathered
+
+        data class Read(val device: ContinuityDevice, val remote: RemotePlaybackState?) : Gathered
+    }
+
+    @Volatile private var deciding = false
+
+    suspend fun check(trigger: ContinuityTrigger, player: ContinuityPlayer): CheckResult {
+        var held = false
+        try {
+            val gathered = try {
+                withTimeout(trigger.deadlineMs) {
+                    lock.lock()
+                    held = true
+                    val device = attempt { gateway.device() } ?: return@withTimeout Gathered.Skipped
+                    Gathered.Read(device, gateway.read())
+                }
+            } catch (e: TimeoutCancellationException) {
+                if (!held && deciding) lock.withLock { }
+                return CheckResult.Unreachable
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return CheckResult.Unreachable
+            }
+            if (gathered !is Gathered.Read) return CheckResult.Skipped
+            deciding = true
+            return decide(gathered.device, gathered.remote, player)
+        } finally {
+            if (held) {
+                deciding = false
+                lock.unlock()
+            }
         }
+    }
+
+    private suspend fun decide(device: ContinuityDevice, remote: RemotePlaybackState?, player: ContinuityPlayer): CheckResult {
         val saved = ledger.load()
         val current = player.current()
         val local = LocalPlayback(
@@ -71,13 +98,13 @@ class ContinuityCoordinator(
         val decision = ContinuityMerge.decide(local, remote, device.id, clock.now())
         if (decision !is ContinuityDecision.AdoptRemotePaused) {
             publisher.retryPending()
-            return@withLock CheckResult.Kept(decision)
+            return CheckResult.Kept(decision)
         }
         val adopted = decision.remote
-        if (player.isBusy()) return@withLock CheckResult.Kept(ContinuityDecision.KeepLocal)
+        if (player.isBusy()) return CheckResult.Kept(ContinuityDecision.KeepLocal)
         val replaced = current ?: player.saved()
         val loaded = player.adopt(adopted)
-        if (!loaded && player.isBusy()) return@withLock CheckResult.Kept(ContinuityDecision.KeepLocal)
+        if (!loaded && player.isBusy()) return CheckResult.Kept(ContinuityDecision.KeepLocal)
         publisher.dropPending()
         ledger.update {
             it.copy(
@@ -86,12 +113,12 @@ class ContinuityCoordinator(
                 syncedDeviceId = adopted.deviceId,
             )
         }
-        if (!loaded) return@withLock CheckResult.NothingPlayable(adopted)
+        if (!loaded) return CheckResult.NothingPlayable(adopted)
         publisher.reset()
         val notice = ResumedNotice(adopted.deviceName, adopted.rev)
         resumed = Resumed(notice, replaced, saved.updatedAt)
         _notice.value = notice
-        CheckResult.Adopted(adopted)
+        return CheckResult.Adopted(adopted)
     }
 
     suspend fun cancel(player: ContinuityPlayer): Boolean = lock.withLock {

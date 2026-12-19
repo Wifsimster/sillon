@@ -1,7 +1,9 @@
 package ovh.battistella.sillon.playback.continuity
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -87,6 +89,54 @@ class ContinuityCoordinatorTest {
         assertEquals(CheckResult.Unreachable, result)
         assertEquals(1_500L, testScheduler.currentTime)
         assertTrue(player.adopted.isEmpty())
+    }
+
+    @Test
+    fun `Android Auto is not held up by a reconnect check still reading`() = runTest {
+        gateway.remote = remoteState(updatedAt = NOW - 5_000L)
+        gateway.readDelayMs = 10_000L
+        val coordinator = rig().coordinator
+        val reconnect = launch { coordinator.check(ContinuityTrigger.RECONNECT, FakePlayer(savedQueue = localQueue)) }
+        runCurrent()
+        val start = testScheduler.currentTime
+
+        val result = coordinator.check(ContinuityTrigger.AUTO, FakePlayer(savedQueue = localQueue))
+
+        assertEquals(CheckResult.Unreachable, result)
+        assertEquals(1_500L, testScheduler.currentTime - start)
+        reconnect.join()
+    }
+
+    @Test
+    fun `Android Auto waits for an adoption already under way before answering`() = runTest {
+        val remote = remoteState(updatedAt = NOW - 5_000L)
+        gateway.remote = remote
+        gateway.readDelayMs = 1_400L
+        val coordinator = rig().coordinator
+        val player = FakePlayer(savedQueue = localQueue).apply { adoptDelayMs = 1_000L }
+        val connect = launch { coordinator.check(ContinuityTrigger.AUTO, player) }
+        advanceTimeBy(100L)
+
+        assertEquals(CheckResult.Unreachable, coordinator.check(ContinuityTrigger.AUTO, player))
+
+        assertEquals(listOf(remote), player.adopted)
+        connect.join()
+    }
+
+    @Test
+    fun `a check that timed out waiting for the lock leaves it free`() = runTest {
+        gateway.readDelayMs = 10_000L
+        val coordinator = rig().coordinator
+        val reconnect = launch { coordinator.check(ContinuityTrigger.RECONNECT, FakePlayer(savedQueue = localQueue)) }
+        runCurrent()
+        assertEquals(CheckResult.Unreachable, coordinator.check(ContinuityTrigger.AUTO, FakePlayer(savedQueue = localQueue)))
+        reconnect.join()
+
+        gateway.readDelayMs = 0L
+        val remote = remoteState(updatedAt = NOW - 5_000L)
+        gateway.remote = remote
+
+        assertEquals(CheckResult.Adopted(remote), coordinator.check(ContinuityTrigger.AUTO, FakePlayer(savedQueue = localQueue)))
     }
 
     @Test
