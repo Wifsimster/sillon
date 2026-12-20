@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
@@ -82,6 +84,10 @@ fun ListenScreen(app: AppState, entry: StackEntry) {
                 TextButton(onClick = { app.open(Screen.FiveStars) }) { Text(strings.fiveStarsList) }
             }
             ListenCard(Icons.Filled.NewReleases, strings.neverPlayed, strings.neverPlayedHint, starting == ListenTile.NEVER_PLAYED.name, starting == null && online, model::neverPlayed)
+            if (!jellyfin) {
+                ListenCard(Icons.AutoMirrored.Filled.TrendingUp, strings.listenPopular, strings.listenPopularHint, starting == ListenTile.POPULAR.name, starting == null && online, model::popular)
+            }
+            ListenCard(Icons.Filled.Equalizer, strings.listenMostPlayed, strings.listenMostPlayedHint, starting == ListenTile.MOST_PLAYED.name, starting == null && online, model::mostPlayed)
         }
         if (stations.isNotEmpty()) {
             Text(strings.radios, style = MaterialTheme.typography.titleLarge)

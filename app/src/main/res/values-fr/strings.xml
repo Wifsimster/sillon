@@ -327,6 +327,15 @@
     <string name="listen_no_favourites">Pas encore de favoris. Ajoute un titre à tes favoris et il arrive ici.</string>
     <string name="listen_failed">La lecture n\'a pas démarré. Réessaie.</string>
     <string name="listen_never_played_albums_hint">Un disque entier que tu n\'as jamais écouté</string>
+    <string name="listen_popular">Top popularité</string>
+    <string name="listen_popular_hint">Les titres les plus populaires de ta bibliothèque</string>
+    <string name="listen_popular_action">Écouter les titres les plus populaires</string>
+    <string name="listen_most_played">Les plus écoutés</string>
+    <string name="listen_most_played_hint">Les titres que tu écoutes le plus</string>
+    <string name="listen_most_played_action">Écouter tes titres les plus écoutés</string>
+    <string name="listen_needs_server">Hors ligne : nécessite ton serveur.</string>
+    <string name="listen_no_popular">Aucune donnée de popularité sur ton serveur pour l\'instant.</string>
+    <string name="listen_no_most_played">Pas encore d\'historique d\'écoute. Écoute quelques titres et ils arrivent ici.</string>
     <string name="listen_radio_play">Lancer cette radio</string>
     <string name="listen_radios_offline">Hors ligne : les radios passent par ton serveur. Elles reviennent avec la connexion.</string>
     <!-- Noter en écoutant -->

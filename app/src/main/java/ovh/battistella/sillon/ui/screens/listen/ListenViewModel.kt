@@ -27,7 +27,7 @@ import ovh.battistella.sillon.download.DownloadManager
 import ovh.battistella.sillon.playback.PlaybackConnection
 import javax.inject.Inject
 
-enum class ListenNotice { SHUFFLE_FROM_DOWNLOADS, FIVE_STARS_FROM_DOWNLOADS, NO_FIVE_STARS, FAILED }
+enum class ListenNotice { SHUFFLE_FROM_DOWNLOADS, FIVE_STARS_FROM_DOWNLOADS, NO_FIVE_STARS, NO_POPULAR, NO_MOST_PLAYED, FAILED }
 
 @HiltViewModel
 class ListenViewModel @Inject constructor(
@@ -101,6 +101,38 @@ class ListenViewModel @Inject constructor(
             fromServer.isEmpty() -> ListenNotice.NO_FIVE_STARS
             else -> {
                 playback.play(fromServer, shuffle = true)
+                null
+            }
+        }
+    }
+
+    fun popular() = start(ListenTile.POPULAR) {
+        val fromServer = if (online.value) {
+            serverOrNull { repository.playable(repository.popularTracks()) }
+        } else {
+            null
+        }
+        when {
+            fromServer == null -> ListenNotice.FAILED
+            fromServer.isEmpty() -> ListenNotice.NO_POPULAR
+            else -> {
+                playback.play(fromServer)
+                null
+            }
+        }
+    }
+
+    fun mostPlayed() = start(ListenTile.MOST_PLAYED) {
+        val fromServer = if (online.value) {
+            serverOrNull { repository.playable(repository.mostPlayedTracks()) }
+        } else {
+            null
+        }
+        when {
+            fromServer == null -> ListenNotice.FAILED
+            fromServer.isEmpty() -> ListenNotice.NO_MOST_PLAYED
+            else -> {
+                playback.play(fromServer)
                 null
             }
         }

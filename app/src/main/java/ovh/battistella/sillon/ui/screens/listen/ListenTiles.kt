@@ -4,7 +4,7 @@ import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.repository.isPlayableOffline
 
 /** The one-tap tiles of the Listen page. */
-enum class ListenTile { SHUFFLE, FIVE_STARS, NEVER_PLAYED, NEVER_PLAYED_ALBUMS, MYSTERY }
+enum class ListenTile { SHUFFLE, FIVE_STARS, NEVER_PLAYED, NEVER_PLAYED_ALBUMS, MYSTERY, POPULAR, MOST_PLAYED }
 
 /** Whether a tile can play, and what it plays from. */
 enum class TileState {
@@ -44,6 +44,7 @@ object ListenTiles {
         offline.tracks == 0 -> TileState.NOTHING_DOWNLOADED
         tile == ListenTile.SHUFFLE -> TileState.FROM_DOWNLOADS
         tile == ListenTile.FIVE_STARS -> if (offline.fiveStars > 0) TileState.FROM_DOWNLOADS else TileState.NEEDS_SERVER
+        tile == ListenTile.POPULAR || tile == ListenTile.MOST_PLAYED -> TileState.NEEDS_SERVER
         else -> TileState.READY
     }
 

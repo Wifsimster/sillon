@@ -8,7 +8,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
+import ovh.battistella.sillon.data.plex.PlexMetadata
 import ovh.battistella.sillon.data.repository.LibraryShuffle
+import ovh.battistella.sillon.data.repository.TopTracks
 import kotlin.random.Random
 
 class ListenTilesTest {
@@ -36,7 +38,13 @@ class ListenTilesTest {
         assertEquals(TileState.FROM_DOWNLOADS, ListenTiles.state(ListenTile.FIVE_STARS, online = false, some))
         listOf(ListenTile.NEVER_PLAYED, ListenTile.NEVER_PLAYED_ALBUMS, ListenTile.MYSTERY)
             .forEach { assertEquals(it.name, TileState.READY, ListenTiles.state(it, online = false, some)) }
-        ListenTile.entries.forEach { assertTrue(it.name, ListenTiles.enabled(ListenTiles.state(it, online = false, some))) }
+        listOf(ListenTile.POPULAR, ListenTile.MOST_PLAYED).forEach {
+            val state = ListenTiles.state(it, online = false, some)
+            assertEquals(it.name, TileState.NEEDS_SERVER, state)
+            assertFalse(it.name, ListenTiles.enabled(state))
+        }
+        listOf(ListenTile.SHUFFLE, ListenTile.FIVE_STARS, ListenTile.NEVER_PLAYED, ListenTile.NEVER_PLAYED_ALBUMS, ListenTile.MYSTERY)
+            .forEach { assertTrue(it.name, ListenTiles.enabled(ListenTiles.state(it, online = false, some))) }
     }
 
     @Test
@@ -64,6 +72,35 @@ class ListenTilesTest {
         assertEquals("random", query["sort"])
         assertEquals("0", query["X-Plex-Container-Start"])
         assertEquals("100", query["X-Plex-Container-Size"])
+    }
+
+    @Test
+    fun `top tracks queries sort by popularity and play count`() {
+        val popular = TopTracks.plexPopular().toMap()
+        assertEquals("10", popular["type"])
+        assertEquals("ratingCount:desc", popular["sort"])
+        assertEquals("100", popular["X-Plex-Container-Size"])
+
+        val mostPlayed = TopTracks.plexMostPlayed().toMap()
+        assertEquals("10", mostPlayed["type"])
+        assertEquals("viewCount:desc", mostPlayed["sort"])
+
+        val jellyfin = TopTracks.jellyfinMostPlayed("sec").toMap()
+        assertEquals("sec", jellyfin["parentId"])
+        assertEquals("true", jellyfin["isPlayed"])
+        assertEquals("PlayCount", jellyfin["sortBy"])
+        assertEquals("Descending", jellyfin["sortOrder"])
+    }
+
+    @Test
+    fun `top tracks filters drop tracks without popularity or plays`() {
+        val tracks = listOf(
+            PlexMetadata(ratingKey = "a", ratingCount = 500, viewCount = 3),
+            PlexMetadata(ratingKey = "b", ratingCount = 0, viewCount = 0),
+            PlexMetadata(ratingKey = "c", ratingCount = null, viewCount = null),
+        )
+        assertEquals(listOf("a"), TopTracks.filterPopular(tracks).map { it.ratingKey })
+        assertEquals(listOf("a"), TopTracks.filterMostPlayed(tracks).map { it.ratingKey })
     }
 
     @Test
