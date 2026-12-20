@@ -406,7 +406,7 @@ class CollectionModel(
     }
 }
 
-enum class ListenTile { SHUFFLE, FIVE_STARS, NEVER_PLAYED }
+enum class ListenTile { SHUFFLE, FIVE_STARS, NEVER_PLAYED, POPULAR, MOST_PLAYED }
 
 enum class ListenNotice { SHUFFLE_FROM_DOWNLOADS, FIVE_STARS_FROM_DOWNLOADS, NO_FIVE_STARS, NOTHING, FAILED }
 
@@ -470,6 +470,10 @@ class ListenModel(private val graph: AppGraph, private val scope: CoroutineScope
     }
 
     fun neverPlayed() = radio(ListenTile.NEVER_PLAYED.name) { repository.playable(repository.neverPlayedTracks()) }
+
+    fun popular() = radio(ListenTile.POPULAR.name) { repository.playable(repository.popularTracks()) }
+
+    fun mostPlayed() = radio(ListenTile.MOST_PLAYED.name) { repository.playable(repository.mostPlayedTracks()) }
 
     fun station(station: Station) = radio(station.key) { repository.playable(repository.stationTracks(station)) }
 

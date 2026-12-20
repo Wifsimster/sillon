@@ -327,6 +327,15 @@
     <string name="listen_no_favourites">No favourites yet. Mark a track as a favourite and it lands here.</string>
     <string name="listen_failed">That did not start. Try again.</string>
     <string name="listen_never_played_albums_hint">A whole record you have never played</string>
+    <string name="listen_popular">Top popularity</string>
+    <string name="listen_popular_hint">Your library\'s most popular tracks</string>
+    <string name="listen_popular_action">Play top popular tracks</string>
+    <string name="listen_most_played">Most played</string>
+    <string name="listen_most_played_hint">The tracks you play the most</string>
+    <string name="listen_most_played_action">Play your most played tracks</string>
+    <string name="listen_needs_server">Offline: needs your server.</string>
+    <string name="listen_no_popular">No popularity data on your server yet.</string>
+    <string name="listen_no_most_played">No play history yet. Listen to a few tracks and they land here.</string>
     <string name="listen_radio_play">Start this radio</string>
     <string name="listen_radios_offline">Offline: the radios play from your server. Back once you are online.</string>
     <!-- Rating while listening -->

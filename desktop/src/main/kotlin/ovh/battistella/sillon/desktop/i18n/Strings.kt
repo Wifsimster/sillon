@@ -103,6 +103,10 @@ interface Strings {
     val listenShuffleHint: String
     val neverPlayed: String
     val neverPlayedHint: String
+    val listenPopular: String
+    val listenPopularHint: String
+    val listenMostPlayed: String
+    val listenMostPlayedHint: String
     val radios: String
     val radioLibrary: String
     val artistRadio: String
@@ -359,6 +363,10 @@ object EnglishStrings : Strings {
     override val listenShuffleHint = "Your whole library, at random"
     override val neverPlayed = "Never played"
     override val neverPlayedHint = "Tracks you have never listened to, at random"
+    override val listenPopular = "Top popularity"
+    override val listenPopularHint = "Your library's most popular tracks"
+    override val listenMostPlayed = "Most played"
+    override val listenMostPlayedHint = "The tracks you play the most"
     override val radios = "Radios"
     override val radioLibrary = "Library radio"
     override val artistRadio = "Artist radio"
@@ -628,6 +636,10 @@ object FrenchStrings : Strings {
     override val listenShuffleHint = "Toute ta bibliothèque, au hasard"
     override val neverPlayed = "Jamais écoutés"
     override val neverPlayedHint = "Des titres que tu n'as jamais écoutés, au hasard"
+    override val listenPopular = "Top popularité"
+    override val listenPopularHint = "Les titres les plus populaires de ta bibliothèque"
+    override val listenMostPlayed = "Les plus écoutés"
+    override val listenMostPlayedHint = "Les titres que tu écoutes le plus"
     override val radios = "Radios"
     override val radioLibrary = "Radio de la bibliothèque"
     override val artistRadio = "Radio de l'artiste"

@@ -16,8 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
@@ -86,6 +88,8 @@ fun ListenScreen(
     val fiveStarsState = ListenTiles.state(ListenTile.FIVE_STARS, online, offline)
     val neverPlayedState = ListenTiles.state(ListenTile.NEVER_PLAYED, online, offline)
     val mysteryState = ListenTiles.state(ListenTile.MYSTERY, online, offline)
+    val popularState = ListenTiles.state(ListenTile.POPULAR, online, offline)
+    val mostPlayedState = ListenTiles.state(ListenTile.MOST_PLAYED, online, offline)
     val colors = MaterialTheme.colorScheme
 
     Scaffold(
@@ -198,6 +202,46 @@ fun ListenScreen(
                     small = true,
                 )
             }
+            item(key = "top") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!isJellyfin) {
+                        ListenTileCard(
+                            title = stringResource(R.string.listen_popular),
+                            subtitle = stringResource(
+                                when (popularState) {
+                                    TileState.NOTHING_DOWNLOADED -> R.string.listen_nothing_downloaded
+                                    TileState.NEEDS_SERVER -> R.string.listen_needs_server
+                                    else -> R.string.listen_popular_hint
+                                },
+                            ),
+                            icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                            action = stringResource(R.string.listen_popular_action),
+                            onClick = viewModel::popular,
+                            enabled = ListenTiles.enabled(popularState) && starting == null,
+                            loading = starting == ListenTile.POPULAR,
+                            container = colors.primaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    ListenTileCard(
+                        title = stringResource(R.string.listen_most_played),
+                        subtitle = stringResource(
+                            when (mostPlayedState) {
+                                TileState.NOTHING_DOWNLOADED -> R.string.listen_nothing_downloaded
+                                TileState.NEEDS_SERVER -> R.string.listen_needs_server
+                                else -> R.string.listen_most_played_hint
+                            },
+                        ),
+                        icon = Icons.Rounded.Equalizer,
+                        action = stringResource(R.string.listen_most_played_action),
+                        onClick = viewModel::mostPlayed,
+                        enabled = ListenTiles.enabled(mostPlayedState) && starting == null,
+                        loading = starting == ListenTile.MOST_PLAYED,
+                        container = colors.secondaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
             val message = notice?.let { listenNoticeText(it, isJellyfin) } ?: neverNotice?.let { neverPlayedNoticeText(it) }
             if (message != null) {
                 item(key = "notice") {
@@ -226,6 +270,8 @@ private fun listenNoticeText(notice: ListenNotice, isJellyfin: Boolean): Int = w
     ListenNotice.SHUFFLE_FROM_DOWNLOADS -> R.string.listen_from_downloads
     ListenNotice.FIVE_STARS_FROM_DOWNLOADS -> R.string.listen_five_stars_from_downloads
     ListenNotice.NO_FIVE_STARS -> if (isJellyfin) R.string.listen_no_favourites else R.string.listen_no_five_stars
+    ListenNotice.NO_POPULAR -> R.string.listen_no_popular
+    ListenNotice.NO_MOST_PLAYED -> R.string.listen_no_most_played
     ListenNotice.FAILED -> R.string.listen_failed
 }
 

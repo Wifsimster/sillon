@@ -242,6 +242,54 @@ class ListenViewModelTest {
         assertEquals(TileState.NEEDS_SERVER, ListenTiles.state(ListenTile.FIVE_STARS, model.online.value, model.offline.value))
     }
 
+    @Test
+    fun `online, popular plays the top popular tracks in order`() {
+        coEvery { repository.popularTracks() } returns listOf(meta("p1"), meta("p2"))
+        val model = model(downloads = emptyList())
+
+        model.popular()
+        model.awaitIdle()
+
+        assertEquals(listOf(listOf("p1", "p2") to false), played)
+        assertNull(model.notice.value)
+    }
+
+    @Test
+    fun `online with no popularity data, popular shows a notice`() {
+        coEvery { repository.popularTracks() } returns emptyList()
+        val model = model(downloads = emptyList())
+
+        model.popular()
+        model.awaitIdle()
+
+        assertEquals(emptyList<Pair<List<String>, Boolean>>(), played)
+        assertEquals(ListenNotice.NO_POPULAR, model.notice.value)
+    }
+
+    @Test
+    fun `online, most played plays the most played tracks in order`() {
+        coEvery { repository.mostPlayedTracks() } returns listOf(meta("m1"), meta("m2"))
+        val model = model(downloads = emptyList())
+
+        model.mostPlayed()
+        model.awaitIdle()
+
+        assertEquals(listOf(listOf("m1", "m2") to false), played)
+        assertNull(model.notice.value)
+    }
+
+    @Test
+    fun `online with no play history, most played shows a notice`() {
+        coEvery { repository.mostPlayedTracks() } returns emptyList()
+        val model = model(downloads = emptyList())
+
+        model.mostPlayed()
+        model.awaitIdle()
+
+        assertEquals(emptyList<Pair<List<String>, Boolean>>(), played)
+        assertEquals(ListenNotice.NO_MOST_PLAYED, model.notice.value)
+    }
+
     private fun model(downloads: List<DownloadEntity>): ListenViewModel {
         val manager = mockk<DownloadManager> { every { observe(SERVER) } returns flowOf(downloads) }
         return ListenViewModel(repository, manager, playback, settings, fiveStarsCache, network)
