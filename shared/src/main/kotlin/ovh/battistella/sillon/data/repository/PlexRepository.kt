@@ -367,24 +367,26 @@ class PlexRepository @Inject constructor(
 
     suspend fun popularTracks(): List<PlexMetadata> {
         val section = currentMusicSection() ?: return emptyList()
-        return drawn(
+        val ranked = drawn(
             plex = { clientId, server ->
-                TopTracks.filterPopular(api.sectionItems(clientId, server, section.key, TopTracks.plexPopular()).metadata)
+                TopTracks.filterPopular(api.sectionItems(clientId, server, section.key, TopTracks.plexPopular(TopTracks.POOL)).metadata)
             },
             jellyfin = { _, _ -> emptyList() },
         )
+        return TopTracks.withoutRepeats(ranked)
     }
 
     suspend fun mostPlayedTracks(): List<PlexMetadata> {
         val section = currentMusicSection() ?: return emptyList()
-        return drawn(
+        val ranked = drawn(
             plex = { clientId, server ->
-                TopTracks.filterMostPlayed(api.sectionItems(clientId, server, section.key, TopTracks.plexMostPlayed()).metadata)
+                TopTracks.filterMostPlayed(api.sectionItems(clientId, server, section.key, TopTracks.plexMostPlayed(TopTracks.POOL)).metadata)
             },
             jellyfin = { deviceId, server ->
-                TopTracks.filterMostPlayed(jellyfin.itemsPage(server, deviceId, TopTracks.jellyfinMostPlayed(section.key)).first)
+                TopTracks.filterMostPlayed(jellyfin.itemsPage(server, deviceId, TopTracks.jellyfinMostPlayed(section.key, TopTracks.POOL)).first)
             },
         )
+        return TopTracks.withoutRepeats(ranked)
     }
 
     suspend fun neverPlayedTracks(): List<PlexMetadata> {

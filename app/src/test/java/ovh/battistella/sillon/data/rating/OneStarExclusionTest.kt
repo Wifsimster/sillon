@@ -100,6 +100,21 @@ class OneStarExclusionTest {
     }
 
     @Test
+    fun `a top track rated 1 star leaves its place to its copy on another album`() = runTest {
+        fun copy(key: String, rating: Float?) = PlexMetadata(
+            ratingKey = key, type = "track", title = "Song", grandparentTitle = "Artist",
+            userRating = rating, ratingCount = 10, viewCount = 3,
+        )
+        val plex = plexApi()
+        coEvery { plex.sectionItems(any(), any(), any(), any()) } returns
+            MediaContainer(metadata = listOf(copy("disliked", 2f), copy("first", null), copy("second", null)))
+        val repo = repository(ServerKind.PLEX, plex = plex)
+
+        assertEquals(listOf("first"), repo.popularTracks().keys())
+        assertEquals(listOf("first"), repo.mostPlayedTracks().keys())
+    }
+
+    @Test
     fun `albums and playlists keep their 1-star tracks, skipped while playing`() = runTest {
         val plex = plexApi()
         coEvery { plex.children(any(), any(), any()) } returns tracks()
