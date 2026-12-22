@@ -7,6 +7,8 @@ import ovh.battistella.sillon.playback.PlayableTrack
 import ovh.battistella.sillon.playback.TrackGain
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 import kotlin.math.cbrt
 import kotlin.math.roundToLong
 
@@ -36,6 +38,7 @@ data class Transition(
 interface EngineListener {
     fun onTransition(transition: Transition) {}
     fun onFailed(track: PlayableTrack) {}
+    fun onHalted(track: PlayableTrack) {}
 }
 
 class PlayerEngine(
@@ -46,11 +49,14 @@ class PlayerEngine(
 ) {
     private class Entry(val track: PlayableTrack, var id: Long? = null)
 
+    private class Spot(val entry: Entry, val positionMs: Long, val cut: Boolean)
+
     private val _state = MutableStateFlow(EngineState())
     val state: StateFlow<EngineState> = _state.asStateFlow()
 
     private val commands = ConcurrentLinkedQueue<() -> Unit>()
     @Volatile private var running = true
+    private val released = AtomicBoolean()
 
     private val queue = mutableListOf<Entry>()
     private var unshuffled: List<Entry>? = null
@@ -65,6 +71,12 @@ class PlayerEngine(
     private val announced = mutableListOf<Transition>()
     private var startPending = false
     private var startRetries = 0
+    private var failures = 0
+    private var trouble: Spot? = null
+    private var lastFailed: Spot? = null
+    private var lastCut: Spot? = null
+    private var halted = false
+    private var idlePolls = 0
 
     private val thread: Thread
 
@@ -98,6 +110,7 @@ class PlayerEngine(
         if (tracks.isEmpty()) return@post
         val previous = current()
         val previousPosition = lastPositionMs
+        settled()
         val entries = tracks.map { Entry(it) }
         val start = if (shuffle) entries.indices.random() else startIndex.coerceIn(0, entries.lastIndex)
         val order = if (shuffle) listOf(entries[start]) + entries.filterIndexed { i, _ -> i != start }.shuffled() else entries
@@ -122,17 +135,24 @@ class PlayerEngine(
     fun playPause() = post {
         if (queue.isEmpty()) return@post
         when {
-            !loaded -> startAt(index.coerceAtLeast(0), pendingSeekMs)
+            !loaded -> {
+                settled()
+                startAt(index.coerceAtLeast(0), pendingSeekMs)
+            }
             mpv.flag("pause") == true -> mpv.set("pause", "no")
             else -> mpv.set("pause", "yes")
         }
         publish()
     }
 
-    fun next() = post { step(forward = true) }
+    fun next() = post {
+        settled()
+        step(forward = true)
+    }
 
     fun previous() = post {
         if (queue.isEmpty()) return@post
+        settled()
         when {
             !loaded -> if (index > 0) moveIdle(index - 1)
             lastPositionMs > RESTART_AFTER_MS || index <= 0 -> mpv.command("seek", "0", "absolute")
@@ -143,6 +163,7 @@ class PlayerEngine(
 
     fun jumpTo(target: Int) = post {
         if (target !in queue.indices) return@post
+        settled()
         if (loaded && target == index) {
             mpv.command("seek", "0", "absolute")
             mpv.set("pause", "no")
@@ -287,20 +308,34 @@ class PlayerEngine(
         load(entry)
         if (target < queue.lastIndex - 1) moveEntry(queue.lastIndex, target + 1)
         val stale = queue[target]
-        val wasCurrent = index == target
+        val failed = lastFailed?.takeIf { it.entry === stale }
         mpv.command("playlist-remove", target.toString())
         queue.removeAt(target)
         unshuffled = unshuffled?.map { if (it === stale) entry else it }
         if (index > target) index--
-        if (play) {
-            if (!wasCurrent) index = target
-            startAt(target, null)
+        if (play && failed != null) {
+            settled()
+            startAt(target, failed.positionMs.takeIf { it > 0 })
+        }
+        publish()
+    }
+
+    fun renew(tracks: Map<String, PlayableTrack>, resume: Boolean) = post {
+        if (loaded || queue.isEmpty()) return@post
+        val order = queue.map { stale -> stale to (tracks[stale.track.ratingKey]?.let { Entry(it) } ?: stale) }
+        val fresh = order.toMap()
+        unshuffled = unshuffled?.map { fresh[it] ?: it }
+        reload(order.map { it.second })
+        if (resume && halted) {
+            settled()
+            startAt(index.coerceIn(queue.indices), pendingSeekMs)
         }
         publish()
     }
 
     fun clear() = post {
         val previous = current()
+        settled()
         mpv.command("stop")
         queue.clear()
         unshuffled = null
@@ -312,6 +347,7 @@ class PlayerEngine(
     }
 
     fun release() {
+        if (!released.compareAndSet(false, true)) return
         running = false
         mpv.wakeup()
         thread.join(2_000)
@@ -319,6 +355,20 @@ class PlayerEngine(
     }
 
     private fun current(): PlayableTrack? = queue.getOrNull(index)?.track
+
+    private fun settled() {
+        failures = 0
+        trouble = null
+        lastFailed = null
+        halted = false
+        idlePolls = 0
+    }
+
+    private fun reload(entries: List<Entry>) {
+        mpv.command("stop")
+        queue.clear()
+        entries.forEach(::load)
+    }
 
     private fun load(entry: Entry) {
         mpv.command("loadfile", entry.track.streamUrl, "append")
@@ -376,6 +426,7 @@ class PlayerEngine(
         startRetries = 0
         if (target == index) {
             chosen = false
+            lastPositionMs = seekMs ?: 0
             applyVolume()
         } else {
             arrive(target)
@@ -398,6 +449,7 @@ class PlayerEngine(
     }
 
     private fun post(action: () -> Unit) {
+        if (released.get()) return
         commands.add(action)
         mpv.wakeup()
     }
@@ -418,6 +470,7 @@ class PlayerEngine(
         when (signal) {
             null -> if (loaded) {
                 retryStart()
+                settleIfIdle()
                 publish()
             }
             MpvSignal.Shutdown -> running = false
@@ -428,6 +481,8 @@ class PlayerEngine(
                 publish()
             }
             MpvSignal.FileLoaded -> {
+                failures = 0
+                trouble = null
                 pendingSeekMs?.let { mpv.command("seek", (it / 1000.0).toString(), "absolute") }
                 pendingSeekMs = null
                 publish()
@@ -435,13 +490,74 @@ class PlayerEngine(
             is MpvSignal.FileEnded -> {
                 val entry = queue.firstOrNull { it.id != null && it.id == signal.entryId }
                 if (entry != null && signal.reason == EndReason.FAILED) listener.onFailed(entry.track)
-                val over = signal.reason == EndReason.FINISHED || signal.reason == EndReason.FAILED
-                if (loaded && over && entry != null && entry === queue.lastOrNull() && repeat == RepeatMode.OFF) ended()
+                if (loaded && entry != null && signal.reason != EndReason.OTHER) over(entry, failed = signal.reason == EndReason.FAILED)
                 publish()
             }
             is MpvSignal.PropertyChanged -> publish()
             MpvSignal.Wakeup -> Unit
         }
+    }
+
+    private fun over(entry: Entry, failed: Boolean) {
+        val playing = entry === queue.getOrNull(index)
+        val spot = when {
+            failed -> Spot(entry, pendingSeekMs ?: if (playing) lastPositionMs else 0, cut = false)
+            playing && cutShort(entry) -> Spot(entry, lastPositionMs, cut = true).also { lastCut = it }
+            else -> null
+        }
+        if (failed) {
+            pendingSeekMs = null
+            if (failures == 0) lastFailed = spot
+            failures++
+        }
+        if (trouble == null) trouble = spot
+        val since = trouble
+        val last = entry === queue.lastOrNull() && repeat == RepeatMode.OFF
+        when {
+            since != null && failures >= MAX_FAILURES -> halt(since)
+            !last -> Unit
+            since != null && (since.cut || since.positionMs > 0 || failures > 1) -> halt(since)
+            else -> ended()
+        }
+    }
+
+    private fun cutShort(entry: Entry): Boolean {
+        val duration = entry.track.durationMs ?: return false
+        val before = lastCut
+        val again = before != null && before.entry === entry && abs(before.positionMs - lastPositionMs) < CUT_AGAIN_MS
+        return !again && lastPositionMs < duration - CUT_MARGIN_MS
+    }
+
+    private fun halt(spot: Spot) {
+        val previous = current()
+        val previousPosition = lastPositionMs
+        val target = queue.indexOf(spot.entry)
+        val failed = failures > 0 || spot.cut
+        val fallback = lastFailed
+        reload(queue.toList())
+        mpv.set("pause", "yes")
+        settled()
+        lastFailed = fallback
+        halted = true
+        loaded = false
+        startPending = false
+        index = target.coerceAtLeast(0)
+        lastPositionMs = spot.positionMs
+        restoredPositionMs = spot.positionMs
+        pendingSeekMs = spot.positionMs.takeIf { it > 0 }
+        applyVolume()
+        val now = current()
+        if (previous !== now) announce(Transition(previous, previousPosition, now, automatic = false))
+        if (failed && now != null) listener.onHalted(now)
+    }
+
+    private fun settleIfIdle() {
+        val entry = queue.getOrNull(index)
+        if (entry == null || startPending || mpv.flag("idle-active") != true) {
+            idlePolls = 0
+            return
+        }
+        if (++idlePolls >= IDLE_POLLS) halt(trouble ?: Spot(entry, lastPositionMs, cut = false))
     }
 
     private fun retryStart() {
@@ -451,10 +567,7 @@ class PlayerEngine(
             return
         }
         startRetries++
-        val entries = queue.toList()
-        mpv.command("stop")
-        queue.clear()
-        entries.forEach(::load)
+        reload(queue.toList())
         mpv.set("pause", "no")
         mpv.set("playlist-pos", index.toString())
     }
@@ -468,12 +581,14 @@ class PlayerEngine(
         val previous = current()
         val previousPosition = lastPositionMs
         val automatic = !chosen
-        val forward = position > index
+        val looping = repeat == RepeatMode.ALL
+        val forward = position > index || (looping && index == queue.lastIndex && position == 0)
         chosen = false
         index = position
         lastPositionMs = 0
         if (automatic && forward && skip(queue[position].track)) {
-            val target = (position + 1..queue.lastIndex).firstOrNull { !skip(queue[it].track) }
+            val after = (position + 1..queue.lastIndex) + if (looping) (0 until position).toList() else emptyList()
+            val target = after.firstOrNull { !skip(queue[it].track) }
             if (target != null) {
                 index = target
                 mpv.set("playlist-pos", target.toString())
@@ -536,6 +651,10 @@ class PlayerEngine(
         private const val POLL_SECONDS = 0.25
         private const val RESTART_AFTER_MS = 3_000L
         private const val MAX_START_RETRIES = 4
+        private const val MAX_FAILURES = 3
+        private const val IDLE_POLLS = 2
+        private const val CUT_MARGIN_MS = 5_000L
+        private const val CUT_AGAIN_MS = 2_000L
 
         fun searchDirs(): List<File> = listOfNotNull(
             System.getProperty("compose.application.resources.dir")?.let(::File),

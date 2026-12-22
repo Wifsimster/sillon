@@ -45,7 +45,9 @@ class Playback(
     @Volatile private var mystery: SavedMystery? = null
     @Volatile private var lastCheck = 0L
     private val transitions = Channel<Transition>(Channel.UNLIMITED)
-    private val fellBack = mutableSetOf<String>()
+    @Volatile private var held: SavedQueue? = null
+    @Volatile private var renewed = false
+    private var renewing: Job? = null
     @Volatile private var skipOneStar = true
     private var lastReported: Pair<String, TimelineState>? = null
     private var reporting: String? = null
@@ -63,13 +65,19 @@ class Playback(
         }
 
         override fun onFailed(track: PlayableTrack) {
-            if (!StreamUrls.isTranscode(track.streamUrl) || !fellBack.add(track.ratingKey)) return
+            if (!StreamUrls.isTranscode(track.streamUrl)) return
             scope.launch {
                 val original = runCatching {
                     repository.metadata(track.ratingKey)?.let { repository.streamUrl(repository.endpoint(), it) }
                 }.getOrNull() ?: return@launch
                 engine?.replace(track, track.copy(streamUrl = original), play = true)
             }
+        }
+
+        override fun onHalted(track: PlayableTrack) {
+            if (renewed) return
+            renewed = true
+            renewStreams(resume = track)
         }
     }
 
@@ -104,6 +112,7 @@ class Playback(
             val byKey = tracks.associateBy { it.ratingKey }
             val ordered = resolved.keys.mapNotNull { byKey[it] }
             if (ordered.isEmpty()) return LoadResult.NOTHING_PLAYABLE
+            held = null
             load(ordered, resolved.index.coerceIn(0, ordered.lastIndex), resolved.positionMs, remote.mystery?.copy(offline = false))
             return LoadResult.LOADED
         }
@@ -111,8 +120,7 @@ class Playback(
         override suspend fun restore(queue: SavedQueue): LoadResult {
             val tracks = runCatching { repository.restoreQueue(queue.keys) }.getOrNull().orEmpty()
             if (tracks.isEmpty()) return LoadResult.NOTHING_PLAYABLE
-            val index = tracks.indexOfFirst { it.ratingKey == queue.keys.getOrNull(queue.index) }
-            load(tracks, index.coerceAtLeast(0), if (index >= 0) queue.positionMs else 0, queue.mystery)
+            load(queue, tracks)
             return LoadResult.LOADED
         }
 
@@ -120,6 +128,7 @@ class Playback(
             continuity?.disarm()
             endRadio()
             mystery = null
+            held = null
             engine?.clear()
             runCatching { this@Playback.saved.clear() }
         }
@@ -163,6 +172,13 @@ class Playback(
                 }
             }
         }
+        scope.launch {
+            state.map { it.playing && !it.buffering }.distinctUntilChanged().collect { heard ->
+                if (!heard) return@collect
+                held = null
+                renewed = false
+            }
+        }
         continuity?.let { sync ->
             scope.launch(Dispatchers.IO) {
                 for ((queue, playing) in publishes) runCatching { sync.publish(queue, playing) }
@@ -191,7 +207,10 @@ class Playback(
         engine?.play(tracks, start, shuffle)
     }
 
-    fun playPause() = engine?.playPause()
+    fun playPause() {
+        renewed = false
+        engine?.playPause()
+    }
 
     fun next() = acted { engine?.next() }
 
@@ -201,9 +220,9 @@ class Playback(
 
     fun jumpTo(index: Int) = acted { engine?.jumpTo(index) }
 
-    fun removeAt(index: Int) = acted { engine?.removeAt(index) }
+    fun removeAt(index: Int) = edited { engine?.removeAt(index) }
 
-    fun move(from: Int, to: Int) = acted { engine?.move(from, to) }
+    fun move(from: Int, to: Int) = edited { engine?.move(from, to) }
 
     fun dropUpcoming(matches: (PlayableTrack) -> Boolean) {
         val now = state.value
@@ -213,9 +232,9 @@ class Playback(
         if (now.current?.let(matches) == true) engine?.next()
     }
 
-    fun playNext(tracks: List<PlayableTrack>) = acted { engine?.insertNext(tracks) }
+    fun playNext(tracks: List<PlayableTrack>) = edited { engine?.insertNext(tracks) }
 
-    fun addToQueue(tracks: List<PlayableTrack>) = acted { engine?.append(tracks) }
+    fun addToQueue(tracks: List<PlayableTrack>) = edited { engine?.append(tracks) }
 
     fun replaceUpcoming(tracks: List<PlayableTrack>, more: (suspend () -> List<PlayableTrack>)? = null) {
         if (tracks.isEmpty()) return
@@ -237,8 +256,9 @@ class Playback(
         val now = state.value
         if (now.queue.size - now.index - 1 > REFILL_BELOW || refilling?.isActive == true) return
         refilling = scope.launch {
-            val fresh = RadioRefill.fresh(state.value.queue, runCatching { source() }.getOrDefault(emptyList()))
+            val drawn = runCatching { source() }.getOrNull() ?: return@launch
             if (more !== source) return@launch
+            val fresh = RadioRefill.fresh(state.value.queue, drawn)
             if (fresh.isEmpty()) endRadio() else engine?.append(fresh)
         }
     }
@@ -263,6 +283,7 @@ class Playback(
     fun stop() {
         continuity?.dismiss()
         mystery = null
+        held = null
         endRadio()
         engine?.clear()
         scope.launch { runCatching { saved.clear() } }
@@ -276,9 +297,7 @@ class Playback(
         val queue = runCatching { saved.load() }.getOrNull() ?: return
         val tracks = runCatching { repository.restoreQueue(queue.keys) }.getOrNull().orEmpty()
         if (tracks.isEmpty() || state.value.queue.isNotEmpty()) return
-        val wanted = queue.keys.getOrNull(queue.index)
-        val index = tracks.indexOfFirst { it.ratingKey == wanted }
-        load(tracks, index.coerceAtLeast(0), if (index >= 0) queue.positionMs else 0, queue.mystery)
+        load(queue, tracks)
     }
 
     fun foreground() {
@@ -290,9 +309,35 @@ class Playback(
     }
 
     fun reconnected() {
-        val continuity = continuity ?: return
         lastCheck = clock()
-        scope.launch(Dispatchers.IO) { runCatching { continuity.check(player) } }
+        scope.launch(Dispatchers.IO) {
+            if (state.value.queue.isEmpty()) {
+                restore()
+                return@launch
+            }
+            val sync = continuity
+            if (sync != null && runCatching { sync.check(player) }.getOrDefault(false)) return@launch
+            if (state.value.playing) return@launch
+            if (held != null) complete() else renewStreams(resume = null)
+        }
+    }
+
+    private suspend fun complete() {
+        val queue = held ?: return
+        val tracks = runCatching { repository.restoreQueue(queue.keys) }.getOrNull().orEmpty()
+        if (held !== queue || state.value.playing || tracks.size <= state.value.queue.size) return
+        load(queue, tracks)
+    }
+
+    private fun renewStreams(resume: PlayableTrack?) {
+        if (renewing?.isActive == true) return
+        renewing = scope.launch {
+            val keys = snapshot(state.value)?.keys ?: return@launch
+            val fresh = runCatching { repository.restoreQueue(keys) }.getOrNull().orEmpty().associateBy { it.ratingKey }
+            if (fresh.isEmpty()) return@launch
+            val moved = resume != null && fresh[resume.ratingKey]?.let { it.streamUrl != resume.streamUrl } == true
+            engine?.renew(fresh, resume = moved)
+        }
     }
 
     fun undoResume() {
@@ -302,6 +347,12 @@ class Playback(
 
     fun dismissResume() {
         continuity?.dismiss()
+    }
+
+    private fun load(queue: SavedQueue, tracks: List<PlayableTrack>) {
+        val index = tracks.indexOfFirst { it.ratingKey == queue.keys.getOrNull(queue.index) }
+        held = queue.takeIf { tracks.size < it.keys.size }
+        load(tracks, index.coerceAtLeast(0), if (index >= 0) queue.positionMs else 0, queue.mystery)
     }
 
     private fun load(tracks: List<PlayableTrack>, index: Int, positionMs: Long, carried: SavedMystery?) {
@@ -316,7 +367,13 @@ class Playback(
         return action()
     }
 
+    private inline fun <T> edited(action: () -> T): T {
+        held = null
+        return acted(action)
+    }
+
     private fun userChangedQueue() {
+        held = null
         continuity?.arm()
         continuity?.dismiss()
         mystery = null
@@ -334,7 +391,7 @@ class Playback(
         now.current?.let { track ->
             runBlocking {
                 withTimeoutOrNull(RELEASE_TIMEOUT_MS) {
-                    runCatching { saved.save(snapshot(now) ?: return@runCatching) }
+                    if (held == null) runCatching { saved.save(snapshot(now) ?: return@runCatching) }
                     if (reported == track.ratingKey) {
                         runCatching {
                             repository.reportPlayback(repository.endpoint(), track.ratingKey, TimelineState.Stopped, now.positionMs, now.durationMs, false)
@@ -406,6 +463,7 @@ class Playback(
     }
 
     private suspend fun persist() {
+        if (held != null) return
         val queue = snapshot(state.value) ?: return
         runCatching { saved.save(queue) }
     }

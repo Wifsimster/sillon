@@ -189,7 +189,7 @@ class Mpv private constructor(private val lib: MpvLibrary, private val handle: P
             var last: Throwable? = null
             for (name in names) {
                 try {
-                    return Native.load(name, MpvLibrary::class.java)
+                    return Native.load(name, MpvLibrary::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8"))
                 } catch (e: UnsatisfiedLinkError) {
                     last = e
                 }

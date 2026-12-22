@@ -1,5 +1,11 @@
 package ovh.battistella.sillon.desktop
 
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +25,9 @@ import ovh.battistella.sillon.playback.PlayableTrack
 import ovh.battistella.sillon.playback.StreamUrls
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.sound.sampled.AudioFileFormat
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioInputStream
@@ -31,16 +39,19 @@ class PlayerEngineTest {
     @get:Rule val folder = TemporaryFolder()
 
     private lateinit var engine: PlayerEngine
+    private lateinit var mpv: Mpv
     private val transitions = CopyOnWriteArrayList<Transition>()
     private val skipped = mutableSetOf<String>()
     private val seenAtTransition = CopyOnWriteArrayList<String?>()
     private val failed = CopyOnWriteArrayList<String>()
+    private val halted = CopyOnWriteArrayList<String>()
 
     @Before
     fun setUp() {
         assumeTrue("libmpv is not installed", Mpv.isAvailable(PlayerEngine.searchDirs()))
+        mpv = Mpv.create(PlayerEngine.searchDirs())
         engine = PlayerEngine(
-            mpv = Mpv.create(PlayerEngine.searchDirs()),
+            mpv = mpv,
             listener = object : EngineListener {
                 override fun onTransition(transition: Transition) {
                     seenAtTransition.add(engine.state.value.current?.ratingKey)
@@ -49,6 +60,10 @@ class PlayerEngineTest {
 
                 override fun onFailed(track: PlayableTrack) {
                     failed.add(track.ratingKey)
+                }
+
+                override fun onHalted(track: PlayableTrack) {
+                    halted.add(track.ratingKey)
                 }
             },
             skip = { it.ratingKey in skipped },
@@ -271,5 +286,104 @@ class PlayerEngineTest {
         await("the end") { !it.playing && it.index == 0 && transitions.any { t -> t.current == null } }
         engine.playPause()
         await("a again") { it.playing && it.index == 0 && it.positionMs > 100 }
+    }
+
+    private fun missing(key: String) =
+        PlayableTrack(key, StreamUrls.ofFile(File(folder.root, "$key.flac")), "Title $key", null, null, null, 200_000, null)
+
+    @Test
+    fun `failures in a row stop on the first one instead of running through the queue`() {
+        engine.play(listOf(track("a"), missing("b"), missing("c"), missing("d"), track("e", 5.0)))
+        await("the halt") { !it.playing && it.index == 1 && halted.isNotEmpty() }
+        assertEquals(listOf("b"), halted.toList())
+        assertEquals(listOf("a", "b", "c", "d", "e"), keys())
+        engine.renew(mapOf("b" to track("b", 5.0)), resume = true)
+        await("b plays once its address is renewed") { it.playing && it.index == 1 && it.positionMs > 100 }
+    }
+
+    @Test
+    fun `a track that cannot be opened keeps its place in it`() {
+        engine.play(listOf(missing("a"), missing("b")), startIndex = 1, positionMs = 90_000, paused = true)
+        await("restored") { it.index == 1 && it.positionMs == 90_000L }
+        engine.playPause()
+        val stopped = await("the halt") { !it.playing && halted.isNotEmpty() }
+        assertEquals(1, stopped.index)
+        assertEquals(90_000, stopped.positionMs)
+    }
+
+    @Test
+    fun `a stream cut by the network waits where it stopped`() {
+        val wav = track("a", 60.0)
+        val bytes = File(URI(wav.streamUrl)).readBytes()
+        val server = MockWebServer()
+        val open = AtomicBoolean(true)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = if (open.getAndSet(false)) {
+                MockResponse().setBody(Buffer().write(bytes, 0, bytes.size / 10)).setHeader("Content-Length", bytes.size)
+                    .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
+            } else {
+                MockResponse().setResponseCode(503)
+            }
+        }
+        server.start()
+        try {
+            val streams = listOf("a", "b", "c", "d").map { wav.copy(ratingKey = it, streamUrl = server.url("/$it.wav").toString()) }
+            engine.play(streams)
+            await("a playing") { it.playing && it.index == 0 && it.positionMs > 100 }
+            val stopped = await("the halt", timeoutMs = 30_000) { !it.playing && halted.isNotEmpty() }
+            assertEquals(0, stopped.index)
+            assertTrue("${stopped.positionMs}", stopped.positionMs in 3_000..8_000)
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun `a stop sent by the system keeps the queue and the position`() {
+        engine.play(listOf(track("a", 10.0), track("b", 10.0)), startIndex = 1)
+        await("b playing") { it.playing && it.index == 1 && it.positionMs > 500 }
+        mpv.command("stop")
+        val stopped = await("stopped") { !it.playing }
+        assertEquals(1, stopped.index)
+        assertTrue(stopped.positionMs >= 500)
+        assertTrue(halted.isEmpty())
+        engine.playPause()
+        await("b goes on") { it.playing && it.index == 1 && it.positionMs > stopped.positionMs + 200 }
+        engine.previous()
+        engine.previous()
+        await("a still loads") { it.playing && it.index == 0 && it.positionMs > 100 }
+    }
+
+    @Test
+    fun `repeat all skips one-star tracks when it starts over`() {
+        skipped += "a"
+        engine.play(listOf(track("a", 5.0), track("b"), track("c")), startIndex = 1)
+        engine.setRepeat(RepeatMode.ALL)
+        await("c") { it.index == 2 }
+        await("b again, not a") { it.index == 1 && it.playing && it.positionMs > 100 }
+        assertTrue(transitions.none { it.current?.ratingKey == "a" })
+    }
+
+    @Test
+    fun `replacing a track that did not fail first leaves the current one alone`() {
+        val a = missing("a")
+        val b = missing("b")
+        engine.play(listOf(a, b, track("c", 10.0)))
+        await("c plays") { it.playing && it.index == 2 && it.positionMs > 100 }
+        engine.replace(b, track("b", 10.0), play = true)
+        Thread.sleep(400)
+        assertEquals(2, engine.state.value.index)
+        engine.replace(a, track("a", 10.0), play = true)
+        await("a plays") { it.playing && it.index == 0 && it.positionMs > 100 }
+        assertEquals("a", transitions.last().current?.ratingKey)
+        assertEquals("c", transitions.last().previous?.ratingKey)
+    }
+
+    @Test
+    fun `releasing twice is harmless`() {
+        engine.play(listOf(track("a", 5.0)))
+        engine.release()
+        engine.release()
+        engine.playPause()
     }
 }
