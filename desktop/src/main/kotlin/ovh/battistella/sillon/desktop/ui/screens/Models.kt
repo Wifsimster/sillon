@@ -358,10 +358,11 @@ class CollectionModel(
         mapNotNull { (k, v) -> v?.let { k to it } }.toMap()
 
     /** Plays the collection; [order] (track keys, as shown on screen) overrides the server order, e.g. when sorted by stars. */
-    fun play(trackKey: String?, order: List<String>? = null) {
+    fun play(trackKey: String?, order: List<String>? = null, copy: Int = 0) {
         scope.launch {
             val list = fresh().inOrder(order)
-            val start = list.indexOfFirst { it.ratingKey == trackKey }.coerceAtLeast(0)
+            val copies = list.indices.filter { list[it].ratingKey == trackKey }
+            val start = copies.getOrNull(copy) ?: copies.firstOrNull() ?: 0
             playback.play(list, start, pickStart = trackKey == null)
         }
     }
@@ -387,22 +388,17 @@ class CollectionModel(
 
     private suspend fun queueable(trackKey: String?): List<PlayableTrack> {
         val list = fresh()
-        return if (trackKey == null) list else list.filter { it.ratingKey == trackKey }
+        return if (trackKey == null) list else list.filter { it.ratingKey == trackKey }.take(1)
     }
 
     fun download() {
-        scope.launch {
-            runCatching {
-                graph.downloader.download(tracks.value)
-                graph.downloader.retryFailed()
-            }
-        }
+        val wanted = tracks.value
+        graph.scope.launch { runCatching { graph.downloader.download(wanted) } }
     }
 
     fun removeDownload() {
-        scope.launch {
-            runCatching { graph.downloader.delete(repository.currentServerId(), tracks.value.map { it.ratingKey }) }
-        }
+        val unwanted = tracks.value.map { it.ratingKey }
+        graph.scope.launch { runCatching { graph.downloader.delete(repository.currentServerId(), unwanted) } }
     }
 }
 

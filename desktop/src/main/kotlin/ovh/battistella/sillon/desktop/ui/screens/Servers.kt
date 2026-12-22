@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import ovh.battistella.sillon.data.plex.PlexResource
-import ovh.battistella.sillon.data.repository.PlexRepository
+import ovh.battistella.sillon.desktop.AppGraph
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.ui.AppState
 import ovh.battistella.sillon.desktop.ui.components.Load
@@ -38,7 +38,8 @@ import ovh.battistella.sillon.desktop.ui.components.toFailed
 
 private data class ServersUi(val servers: List<PlexResource>, val connecting: String? = null, val unreachable: String? = null)
 
-private class ServersModel(private val repository: PlexRepository, private val scope: CoroutineScope) {
+private class ServersModel(private val graph: AppGraph, private val scope: CoroutineScope) {
+    private val repository = graph.repository
     private val _state = MutableStateFlow<Load<ServersUi>>(Load.Loading)
     val state = _state.asStateFlow()
 
@@ -64,7 +65,7 @@ private class ServersModel(private val repository: PlexRepository, private val s
     }
 
     fun signOut() {
-        scope.launch { repository.signOut() }
+        graph.scope.launch { repository.signOut() }
     }
 }
 
@@ -72,7 +73,7 @@ private class ServersModel(private val repository: PlexRepository, private val s
 fun ServersScreen(app: AppState) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
-    val model = remember { ServersModel(app.graph.repository, scope) }
+    val model = remember { ServersModel(app.graph, scope) }
     val state by model.state.collectAsState()
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {

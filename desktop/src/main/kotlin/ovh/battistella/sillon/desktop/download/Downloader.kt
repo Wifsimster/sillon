@@ -3,6 +3,7 @@ package ovh.battistella.sillon.desktop.download
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -12,6 +13,9 @@ import okhttp3.Request
 import ovh.battistella.sillon.data.local.DownloadDao
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
+import ovh.battistella.sillon.data.local.deleteAll
+import ovh.battistella.sillon.data.local.enqueue
+import ovh.battistella.sillon.data.local.getAll
 import ovh.battistella.sillon.data.plex.PlexHttpException
 import ovh.battistella.sillon.data.plex.PlexMetadata
 import ovh.battistella.sillon.data.plex.ServerEndpoint
@@ -44,6 +48,7 @@ class Downloader(
     private val scope: CoroutineScope,
 ) {
     private var worker: Job? = null
+    private var again = false
 
     fun observe(serverId: String): Flow<List<DownloadEntity>> = dao.observe(serverId)
 
@@ -73,17 +78,17 @@ class Downloader(
                 albumGainDb = loudness[track.ratingKey]?.album,
             )
         }
-        dao.insert(rows)
+        dao.enqueue(serverId, rows)
         schedule()
     }
 
     suspend fun delete(serverId: String, ratingKeys: List<String>) {
         if (ratingKeys.isEmpty()) return
-        dao.get(serverId, ratingKeys).forEach { download ->
+        dao.getAll(serverId, ratingKeys).forEach { download ->
             download.filePath?.let { File(it).delete() }
             files.partFile(serverId, download.ratingKey).delete()
         }
-        dao.delete(serverId, ratingKeys)
+        dao.deleteAll(serverId, ratingKeys)
     }
 
     suspend fun retryFailed() {
@@ -93,8 +98,17 @@ class Downloader(
 
     @Synchronized
     fun schedule() {
+        again = true
         if (worker?.isActive == true) return
-        worker = scope.launch(Dispatchers.IO) { runCatching { drain() } }
+        worker = scope.launch(Dispatchers.IO) { while (takeWork()) runCatching { drain() } }
+    }
+
+    @Synchronized
+    private fun takeWork(): Boolean {
+        val wanted = again
+        again = false
+        if (!wanted) worker = null
+        return wanted
     }
 
     suspend fun resume() {
@@ -105,16 +119,11 @@ class Downloader(
     }
 
     private suspend fun drain() {
-        val server = runCatching { repository.endpoint() }.getOrNull() ?: return
-        val serverId = repository.currentServerId()
         var attempts = 0
         while (true) {
             coroutineContext.ensureActive()
-            val download = dao.next() ?: break
-            if (download.serverId != serverId) {
-                dao.setState(download.serverId, download.ratingKey, DownloadState.FAILED, 0)
-                continue
-            }
+            val server = runCatching { repository.endpoint() }.getOrNull() ?: return
+            val download = dao.nextOf(repository.currentServerId()) ?: break
             try {
                 fetch(download, server)
                 attempts = 0
@@ -128,7 +137,8 @@ class Downloader(
                     attempts = 0
                 } else {
                     dao.setState(download.serverId, download.ratingKey, DownloadState.QUEUED, 0)
-                    kotlinx.coroutines.delay(RETRY_MS * attempts)
+                    delay(RETRY_MS * attempts)
+                    runCatching { repository.metadata(download.ratingKey) }
                 }
             }
         }
@@ -176,6 +186,7 @@ class Downloader(
             files.artwork(download.serverId, albumKey).takeIf { it.isFile || fetchArtwork(download, server, it) }
         }
         dao.complete(download.serverId, download.ratingKey, target.absolutePath, target.length(), artwork?.absolutePath)
+        if (dao.get(download.serverId, listOf(download.ratingKey)).isEmpty()) target.delete()
     }
 
     private fun fetchArtwork(download: DownloadEntity, server: ServerEndpoint, file: File): Boolean {

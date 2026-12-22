@@ -20,6 +20,7 @@ import ovh.battistella.sillon.data.plex.PlexDevice
 import ovh.battistella.sillon.data.rating.Rater
 import ovh.battistella.sillon.data.rating.RatingStore
 import ovh.battistella.sillon.data.repository.PlexRepository
+import ovh.battistella.sillon.data.session.Session
 import ovh.battistella.sillon.data.session.SessionStore
 import ovh.battistella.sillon.data.settings.FiveStarsCache
 import ovh.battistella.sillon.data.settings.PlaybackStateStore
@@ -50,6 +51,7 @@ import ovh.battistella.sillon.desktop.update.Updater
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(FlowPreview::class)
 class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
@@ -134,6 +136,8 @@ class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
 
     private val covers = CoverLookup(client)
 
+    private val closed = AtomicBoolean()
+
     val discord = DiscordRichPresence(
         playback = playback.state,
         enabled = prefs.discordPresence,
@@ -144,7 +148,10 @@ class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
     )
 
     init {
-        scope.launch { runCatching { downloader.resume() } }
+        scope.launch {
+            runCatching { downloader.resume() }
+            repository.session.map { (it as? Session.Ready)?.server?.machineId }.distinctUntilChanged().drop(1).collect { downloader.schedule() }
+        }
         scope.launch {
             runCatching { playback.setVolume(prefs.volume()) }
             playback.state.map { it.volume }.distinctUntilChanged().drop(1).debounce(VOLUME_SAVE_DELAY_MS).collect { prefs.setVolume(it) }
@@ -155,6 +162,7 @@ class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
     }
 
     fun close() {
+        if (!closed.compareAndSet(false, true)) return
         runCatching { discord.close() }
         runCatching { playback.release() }
         scope.cancel()

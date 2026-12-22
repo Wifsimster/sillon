@@ -152,7 +152,7 @@ class UpdateInstaller(
         fun installAtStartup(installer: UpdateInstaller, prefs: DesktopPrefs): Boolean = runBlocking {
             if (!prefs.autoUpdate.first()) return@runBlocking false
             val (update, _) = installer.pending() ?: return@runBlocking false
-            if (prefs.attemptedVersion() == update.version) return@runBlocking false
+            if (prefs.attemptedVersion() == update.version || prefs.skippedVersion() == update.version) return@runBlocking false
             prefs.setAttemptedVersion(update.version)
             installer.run() != null
         }
@@ -175,6 +175,7 @@ class Updater(
     val whatsNew = _whatsNew.asStateFlow()
     private val checking = Mutex()
     private var periodic: Job? = null
+    @Volatile private var dropped: String? = null
 
     val enabled: Boolean = Versions.isRelease(currentVersion)
 
@@ -241,7 +242,11 @@ class Updater(
                 false
             }
             else -> {
-                if (manual) prefs.setAttemptedVersion(null)
+                if (manual) {
+                    dropped = null
+                    prefs.setAttemptedVersion(null)
+                    if (prefs.skippedVersion() == latest.version) prefs.setSkippedVersion(null)
+                }
                 download(latest, quiet = !manual)
             }
         }
@@ -253,6 +258,7 @@ class Updater(
 
     fun skip() {
         val release = releaseOf(_state.value) ?: return
+        dropped = release.version
         _state.value = UpdateState.Idle
         installer.forget()
         scope.launch { prefs.setSkippedVersion(release.version) }
@@ -284,12 +290,17 @@ class Updater(
                     throw IOException("Checksum mismatch")
                 }
             }
+            if (dropped == release.version) throw DroppedException()
             installer.keepOnly(target)
             installer.remember(release.version, target, expected)
             _state.value = UpdateState.Ready(release, target)
             true
         } catch (e: CancellationException) {
             throw e
+        } catch (e: DroppedException) {
+            installer.forget()
+            _state.value = UpdateState.Idle
+            true
         } catch (e: Exception) {
             _state.value = if (quiet) before.takeUnless { it is UpdateState.Downloading } ?: UpdateState.Idle else UpdateState.Failed(release)
             false
@@ -321,6 +332,7 @@ class Updater(
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (true) {
                         coroutineContext.ensureActive()
+                        if (dropped == release.version) throw DroppedException()
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
@@ -337,6 +349,8 @@ class Updater(
         target.delete()
         if (!part.renameTo(target)) throw IOException("Could not move ${part.name}")
     }
+
+    private class DroppedException : IOException("Skipped")
 
     fun install(): Boolean {
         val ready = _state.value as? UpdateState.Ready ?: return false

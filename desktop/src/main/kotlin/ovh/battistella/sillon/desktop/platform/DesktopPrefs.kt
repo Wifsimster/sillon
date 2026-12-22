@@ -71,8 +71,8 @@ class DesktopPrefs(storage: AppStorage) {
 
     suspend fun skippedVersion(): String? = prefs.data.first()[SKIPPED_VERSION]
 
-    suspend fun setSkippedVersion(version: String) {
-        prefs.edit { it[SKIPPED_VERSION] = version }
+    suspend fun setSkippedVersion(version: String?) {
+        prefs.edit { it.setOrRemove(SKIPPED_VERSION, version) }
     }
 
     suspend fun attemptedVersion(): String? = prefs.data.first()[ATTEMPTED_VERSION]
