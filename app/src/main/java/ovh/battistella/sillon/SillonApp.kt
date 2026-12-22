@@ -8,8 +8,12 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import ovh.battistella.sillon.activity.ServerActivityWatch
+import ovh.battistella.sillon.download.DownloadManager
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -17,10 +21,14 @@ class SillonApp : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject lateinit var okHttpClient: OkHttpClient
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var activityWatch: ServerActivityWatch
+    @Inject lateinit var downloads: DownloadManager
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
         activityWatch.start(this)
+        downloads.follow(scope)
     }
 
     override val workManagerConfiguration: Configuration
