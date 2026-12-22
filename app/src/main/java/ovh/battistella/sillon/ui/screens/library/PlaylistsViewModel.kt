@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,27 +31,38 @@ class PlaylistsViewModel @Inject constructor(
     private val _state = MutableStateFlow<Load<List<TileUi>>>(Load.Loading)
     val state = _state.asStateFlow()
 
+    private var loading: Job? = null
+
     init {
         load()
     }
 
     fun load() {
         _state.value = Load.Loading
-        viewModelScope.launch {
-            _state.value = runCatching {
-                val server = repository.endpoint()
-                Load.Ready(
-                    repository.playlists().map {
-                        TileUi(
-                            key = it.ratingKey,
-                            title = it.title,
-                            subtitle = null,
-                            artworkUrl = repository.artworkUrl(server, it.artwork, TILE_ART_PX),
-                            trackCount = it.leafCount,
-                        )
-                    },
-                )
-            }.getOrElse { it.toFailed() }
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            _state.value = runCatching { Load.Ready(tiles()) }.getOrElse {
+                if (it is CancellationException) throw it
+                it.toFailed()
+            }
+        }
+    }
+
+    fun refresh() {
+        if (loading?.isActive == true) return
+        loading = viewModelScope.launch { runCatching { tiles() }.onSuccess { _state.value = Load.Ready(it) } }
+    }
+
+    private suspend fun tiles(): List<TileUi> {
+        val server = repository.endpoint()
+        return repository.playlists().map {
+            TileUi(
+                key = it.ratingKey,
+                title = it.title,
+                subtitle = null,
+                artworkUrl = repository.artworkUrl(server, it.artwork, TILE_ART_PX),
+                trackCount = it.leafCount,
+            )
         }
     }
 }

@@ -43,6 +43,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ovh.battistella.sillon.R
@@ -75,6 +77,13 @@ class ListenRadiosViewModel @Inject constructor(
     init {
         // Loads now, and again when the connection comes back before any radio was found.
         viewModelScope.launch { online.collect { if (it && _stations.value.isEmpty()) load() } }
+        viewModelScope.launch {
+            repository.musicSectionKey.distinctUntilChanged().drop(1).collect {
+                loading?.cancel()
+                loading = null
+                load()
+            }
+        }
     }
 
     /** Asks the server again; a failure keeps the radios already shown. */

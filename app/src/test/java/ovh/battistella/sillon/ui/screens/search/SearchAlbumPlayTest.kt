@@ -9,11 +9,17 @@ import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +41,7 @@ import ovh.battistella.sillon.playback.PlaybackConnection
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class SearchAlbumPlayTest {
+    private val dispatcher = UnconfinedTestDispatcher()
     private val online = MutableStateFlow(true)
     private val network = mockk<NetworkMonitor> {
         every { this@mockk.online } returns this@SearchAlbumPlayTest.online
@@ -54,23 +61,41 @@ class SearchAlbumPlayTest {
     private val playback = mockk<PlaybackConnection>(relaxed = true)
 
     @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    fun setUp() = Dispatchers.setMain(dispatcher)
 
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private fun model() = SearchViewModel(
+        repository = repository,
+        playback = playback,
+        searchHome = searchHome,
+        genres = genres,
+        downloads = mockk<DownloadManager>(relaxed = true),
+        settings = mockk<SettingsStore>(relaxed = true),
+        network = network,
+        sleeveWear = sleeveWear,
+    )
+
+    @Test
+    fun `typing on while a search runs shows no error`() = runTest(dispatcher) {
+        coEvery { repository.currentMusicSection() } coAnswers { awaitCancellation() }
+        val model = model()
+        val shown = mutableListOf<SearchState>()
+        backgroundScope.launch { model.state.collect { shown += it } }
+
+        model.onQueryChange("syn")
+        advanceTimeBy(1_000)
+        assertEquals(SearchState.Loading, model.state.value)
+        model.onQueryChange("synth")
+        advanceTimeBy(1_000)
+
+        assertTrue("$shown", shown.none { it is SearchState.Failed })
+    }
+
     @Test
     fun `a long press on an album picks its start past the 1-star tracks`() {
-        val model = SearchViewModel(
-            repository = repository,
-            playback = playback,
-            searchHome = searchHome,
-            genres = genres,
-            downloads = mockk<DownloadManager>(relaxed = true),
-            settings = mockk<SettingsStore>(relaxed = true),
-            network = network,
-            sleeveWear = sleeveWear,
-        )
+        val model = model()
 
         model.playAlbum("album")
 

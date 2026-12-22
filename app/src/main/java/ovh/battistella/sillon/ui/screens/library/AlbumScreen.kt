@@ -163,6 +163,7 @@ fun TrackCollectionRoute(
                 QueueMenuAction(onQueue = { place -> queueTracks(place) { viewModel.queueable(null) } })
             }
         },
+        onPlayAgain = viewModel::play,
         onQueueTrack = { key, place -> queueTracks(place) { viewModel.queueable(key) } },
         order = order,
         onOrder = viewModel::setOrder,
@@ -218,6 +219,7 @@ fun TrackCollectionScreen(
     playing: Boolean = false,
     order: TrackOrder? = null,
     onOrder: ((TrackOrder?) -> Unit)? = null,
+    onPlayAgain: ((String, Int) -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
@@ -267,18 +269,23 @@ fun TrackCollectionScreen(
                 val shown = album.tracks
                     .map { it.copy(stars = ratings.ratingOf(it.key, it.stars?.times(2f))?.div(2f)) }
                     .sortedBy(order)
+                val times = HashMap<String, Int>()
                 shown.forEach { track ->
-                    sideStarts[track.key]?.let { side ->
+                    val earlier = times[track.key] ?: 0
+                    times[track.key] = earlier + 1
+                    sideStarts[track.key]?.takeIf { earlier == 0 }?.let { side ->
                         item(key = "side-${side.label}") { SideHeader(side) }
                     }
-                    item(key = track.key) {
+                    item(key = if (earlier == 0) track.key else "${track.key} $earlier") {
                         val rating = track.stars?.times(2f)
                         val oneStar = Stars.isOneStar(rating)
                         val row: @Composable (openMenu: (() -> Unit)?) -> Unit = { openMenu ->
                             TrackRow(
                                 track,
                                 playing = nowPlayingKey == track.key,
-                                onClick = { onPlay(track.key) },
+                                onClick = {
+                                    if (earlier == 0 || onPlayAgain == null) onPlay(track.key) else onPlayAgain(track.key, earlier)
+                                },
                                 muted = oneStar,
                                 skipped = oneStar && skipOneStar,
                                 onLongClick = openMenu,

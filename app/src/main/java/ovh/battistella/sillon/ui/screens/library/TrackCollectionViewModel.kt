@@ -125,12 +125,15 @@ abstract class TrackCollectionViewModel(
     }
 
     /** Plays from [trackKey] (or the top), in the order shown on screen when the list is sorted. */
-    fun play(trackKey: String?) {
+    fun play(trackKey: String?) = play(trackKey, 0)
+
+    fun play(trackKey: String?, earlier: Int) {
         val keys = shownOrder()
         viewModelScope.launch {
             val fresh = runCatching { repository.playable(tracks.value) }.getOrDefault(playable)
             val list = fresh.ifEmpty { playable }.inOrder(keys)
-            val start = list.indexOfFirst { it.ratingKey == trackKey }.coerceAtLeast(0)
+            val places = list.indices.filter { list[it].ratingKey == trackKey }
+            val start = places.getOrNull(earlier) ?: places.firstOrNull() ?: 0
             // Sides follow the album's own order, so they only apply while the list is not sorted.
             val sides = if (keys == null) sidesForPlayback() else emptyList()
             playback.play(list, start, albumSides = sides, pickStart = trackKey == null)
@@ -157,6 +160,6 @@ abstract class TrackCollectionViewModel(
     /** What "Play next" and "Add to queue" take: the track touched, or the whole list when [trackKey] is null. */
     suspend fun queueable(trackKey: String?): List<PlayableTrack> {
         val fresh = runCatching { repository.playable(tracks.value) }.getOrDefault(playable).ifEmpty { playable }
-        return if (trackKey == null) fresh else fresh.filter { it.ratingKey == trackKey }
+        return if (trackKey == null) fresh else fresh.filter { it.ratingKey == trackKey }.take(1)
     }
 }

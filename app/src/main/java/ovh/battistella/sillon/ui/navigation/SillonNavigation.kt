@@ -197,7 +197,7 @@ private fun LibraryNavHost() {
         val keyArg = listOf(navArgument(Routes.ARG_KEY) { type = NavType.StringType })
         val openArtist: (String) -> Unit = { navController.navigate(Routes.artist(it)) }
         val openAlbum: (String) -> Unit = { navController.navigate(Routes.album(it)) }
-        val back: () -> Unit = { navController.popBackStack() }
+        val back: () -> Unit = { if (navController.previousBackStackEntry != null) navController.popBackStack() }
         Box(Modifier.fillMaxSize()) {
             val openTogether: () -> Unit = { navController.navigate(Routes.TOGETHER) { launchSingleTop = true } }
             val openDownloads: () -> Unit = { navController.navigate(Routes.DOWNLOADS) { launchSingleTop = true } }

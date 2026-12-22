@@ -9,8 +9,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -102,6 +104,9 @@ class GenreRepository @Inject constructor(
         }
         scope.launch {
             repository.session.collect { if (it is Session.SignedOut) clear() }
+        }
+        scope.launch {
+            repository.musicSectionKey.distinctUntilChanged().drop(1).collectLatest { runCatching { refresh(maxAgeMs = 0) } }
         }
     }
 

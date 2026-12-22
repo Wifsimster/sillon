@@ -37,7 +37,9 @@ class ListenRadiosViewModelTest {
         every { this@mockk.online } returns this@ListenRadiosViewModelTest.online
         every { isOnline() } answers { this@ListenRadiosViewModelTest.online.value }
     }
+    private val section = MutableStateFlow<String?>("1")
     private val repository = mockk<PlexRepository> {
+        every { musicSectionKey } returns section
         coEvery { stations() } returns STATIONS
         coEvery { stationTracks(any()) } returns listOf(meta("t1"), meta("t2"))
         val tracks = slot<List<PlexMetadata>>()
@@ -71,6 +73,17 @@ class ListenRadiosViewModelTest {
         online.value = true
 
         assertEquals(STATIONS, model.stations.value)
+    }
+
+    @Test
+    fun `another library brings its own radios`() {
+        val model = ListenRadiosViewModel(repository, playback, network)
+        val others = listOf(Station("other", "Other library"))
+        coEvery { repository.stations() } returns others
+
+        section.value = "2"
+
+        assertEquals(others, model.stations.value)
     }
 
     @Test

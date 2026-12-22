@@ -65,17 +65,19 @@ class JellyfinSignInViewModel @Inject constructor(
         val (url, info) = _state.value.server ?: return
         quickConnect?.cancel()
         quickConnect = viewModelScope.launch {
-            val request = runCatching { repository.startQuickConnect(url) }.getOrNull()
+            val request = runCatching { repository.startQuickConnect(url) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrNull()
             if (request == null) {
                 _state.update { it.copy(error = JellyfinSignInError.QUICK_CONNECT_UNAVAILABLE) }
                 return@launch
             }
             _state.update { it.copy(quickConnectCode = request.code, error = null) }
-            repeat(QUICK_CONNECT_POLLS) {
+            for (poll in 1..QUICK_CONNECT_POLLS) {
                 delay(POLL_MS)
                 val done = runCatching { repository.completeQuickConnectIfApproved(url, info, request.secret) }
                     .getOrDefault(false)
-                if (done) return@launch
+                if (done) break
             }
             _state.update { it.copy(quickConnectCode = null) }
         }
