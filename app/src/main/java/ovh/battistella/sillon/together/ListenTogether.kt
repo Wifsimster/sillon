@@ -84,6 +84,7 @@ class ListenTogether @Inject constructor(
     private var awaitingReady = false
     private var reportedBuffering = false
     private var settleUntil = 0L
+    private var queueAskedAt: Long? = null
 
     init {
         scope.launch { for (event in events) handle(event) }
@@ -125,6 +126,8 @@ class ListenTogether @Inject constructor(
 
     override fun intercept(intent: UserIntent): Boolean {
         if (_state.value !is TogetherState.InGroup) return false
+        if (intent is UserIntent.NewQueue) queueAskedAt = localClock()
+        if (intent == UserIntent.Play && queueAskedAt?.let { localClock() - it < NEW_QUEUE_PLAYS_MS } == true) return true
         GroupRequests.forIntent(intent, queue, loaded.map { it.playlistItemId })?.let { requests.trySend(it) }
         return true
     }
@@ -322,6 +325,8 @@ class ListenTogether @Inject constructor(
                 lead *= 2
             }
             catchingUp = false
+            awaitingReady = true
+            if (groupPlayer.isReady) reportReady(groupPlayer, isPlaying = false)
         }
     }
 
@@ -523,6 +528,7 @@ class ListenTogether @Inject constructor(
         catchingUp = false
         awaitingReady = false
         reportedBuffering = false
+        queueAskedAt = null
         scope.launch {
             if (endpoint != null && (reason == EndReason.Left || reason == EndReason.TimedOut)) runCatching { api.leave(endpoint, deviceId) }
             closing?.close(NORMAL_CLOSURE, null)
@@ -550,6 +556,7 @@ class ListenTogether @Inject constructor(
         const val SETTLE_MS = 1_000L
         const val CATCH_UP_LEAD_MS = 800L
         const val CATCH_UP_TRIES = 3
+        const val NEW_QUEUE_PLAYS_MS = 1_500L
         const val DRIFT_TICK_MS = 250L
         const val DRIFT_REPORT_EVERY = 4
         const val NORMAL_CLOSURE = 1000

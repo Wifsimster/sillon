@@ -145,6 +145,27 @@ class ListenTogetherTest {
         assertTrue(together.state.value is TogetherState.InGroup)
     }
 
+    private fun queue() =
+        """{"MessageType":"SyncPlayGroupUpdate","MessageId":"m2","Data":{"GroupId":"g1","Type":"PlayQueue","Data":{"Reason":"NewPlaylist","LastUpdate":"2026-10-21T20:00:00Z","Playlist":[{"ItemId":"a1","PlaylistItemId":"p1"}],"PlayingItemIndex":0,"StartPositionTicks":0,"IsPlaying":false,"ShuffleMode":"Sorted","RepeatMode":"RepeatNone"}}}"""
+
+    @Test
+    fun `an album started in the group waits for everyone instead of forcing the start`() = session {
+        connect()
+        listener.captured.onMessage(socket, joined())
+        listener.captured.onMessage(socket, queue())
+        runCurrent()
+
+        assertTrue(together.intercept(UserIntent.Play))
+        runCurrent()
+        coVerify(exactly = 1) { api.unpause(endpoint, "phone-1") }
+
+        assertTrue(together.intercept(UserIntent.NewQueue(listOf("b1", "b2"), 0, 0)))
+        assertTrue(together.intercept(UserIntent.Play))
+        runCurrent()
+        coVerify(exactly = 1) { api.setNewQueue(endpoint, "phone-1", listOf("b1", "b2"), 0, 0) }
+        coVerify(exactly = 1) { api.unpause(endpoint, "phone-1") }
+    }
+
     @Test
     fun `a GroupJoined queued behind a cancel does not put the player in group mode`() = session {
         connect()

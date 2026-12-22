@@ -7,6 +7,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import ovh.battistella.sillon.data.repository.SonosAccess
 import ovh.battistella.sillon.data.repository.SonosAccessException
 
@@ -134,6 +135,7 @@ class SonosHandover(
         val started = runCatching { next.start(items, index, positionMs, play, phone.shuffleModeEnabled, phone.repeatMode) }
         if (started.isFailure) {
             Log.w(TAG, "Sonos did not take the queue: ${started.exceptionOrNull()?.message}")
+            if (play) withTimeoutOrNull(PAUSE_WAIT_MS) { next.pauseSpeaker() }
             next.release()
             access.close()
             if (current != null) restoreOnPhone(items, index, positionMs, play = false)
@@ -200,5 +202,6 @@ class SonosHandover(
 
     private companion object {
         const val TAG = "SillonSonos"
+        const val PAUSE_WAIT_MS = 2_000L
     }
 }
