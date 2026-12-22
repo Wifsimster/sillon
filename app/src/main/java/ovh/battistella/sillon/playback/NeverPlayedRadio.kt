@@ -4,6 +4,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -46,9 +48,9 @@ class NeverPlayedRadio @Inject constructor(
     @Volatile var mode: NeverPlayedMode? = null
         private set
 
-    @Volatile private var offline = false
-
     val isActive: Boolean get() = mode != null
+
+    val section: Flow<String?> = repository.musicSectionKey.distinctUntilChanged()
 
     fun owns(key: String): Boolean = session.owns(key)
 
@@ -71,7 +73,7 @@ class NeverPlayedRadio @Inject constructor(
         } catch (e: Exception) {
             null
         }
-        offline = online == null
+        val offline = online == null
         val tracks = online ?: offlineBatch(server, mode) ?: return@withLock RadioStart.NoOfflineHistory
         if (tracks.isEmpty()) return@withLock RadioStart.Exhausted
         this.mode = mode
@@ -82,18 +84,14 @@ class NeverPlayedRadio @Inject constructor(
     suspend fun more(): List<PlayableTrack> = lock.withLock {
         val mode = mode ?: return@withLock emptyList()
         val server = serverId ?: return@withLock emptyList()
-        if (!offline) {
-            val online = try {
-                onlineBatch(mode)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            if (online != null) return@withLock online
-            offline = true
+        val online = try {
+            onlineBatch(mode)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
         }
-        offlineBatch(server, mode).orEmpty()
+        online ?: offlineBatch(server, mode).orEmpty()
     }
 
     fun onLeft(key: String, listenedMs: Long, finished: Boolean, skipped: Boolean) {

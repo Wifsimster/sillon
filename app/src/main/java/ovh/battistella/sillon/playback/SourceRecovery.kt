@@ -24,7 +24,8 @@ class SourceRecovery(private val windowMs: Long = WINDOW_MS) {
     private val attempts = mutableMapOf<String, Attempts>()
 
     fun decide(mediaId: String, uri: String, errorCode: Int, nowMs: Long): Action {
-        if (mediaId.isBlank() || !isRemote(uri)) return Action.GIVE_UP
+        val lostFile = isFile(uri) && errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+        if (mediaId.isBlank() || (!isRemote(uri) && !lostFile)) return Action.GIVE_UP
         val current = attempts[mediaId]?.takeIf { nowMs - it.sinceMs < windowMs }
             ?: Attempts(nowMs).also { attempts[mediaId] = it }
         val action = when {
@@ -60,5 +61,7 @@ class SourceRecovery(private val windowMs: Long = WINDOW_MS) {
 
         // A download plays from a file: asking the server again changes nothing.
         private fun isRemote(uri: String): Boolean = uri.startsWith("http://") || uri.startsWith("https://")
+
+        private fun isFile(uri: String): Boolean = uri.startsWith("file:") || uri.startsWith("/")
     }
 }

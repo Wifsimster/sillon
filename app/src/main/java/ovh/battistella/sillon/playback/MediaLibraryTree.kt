@@ -266,7 +266,8 @@ class MediaLibraryTree @Inject constructor(
         } else {
             val section = repository.currentMusicSection()
                 ?: return MediaItemsWithStartPosition(emptyList(), 0, C.TIME_UNSET)
-            VoiceSearch.pick(request, repository.search(section.key, VoiceSearch.term(request)))
+            request.sentence?.let { VoiceSearch.exact(it, repository.search(section.key, it)) }
+                ?: VoiceSearch.pick(request, repository.search(section.key, VoiceSearch.term(request)))
         }
         val tracks = when (pick) {
             is VoicePick.Artist -> repository.artistRadioTracks(pick.key)

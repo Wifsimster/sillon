@@ -15,6 +15,7 @@ data class VoiceRequest(
     val title: String? = null,
     val playlist: String? = null,
     val genre: String? = null,
+    val sentence: String? = null,
 ) {
     val isEmpty: Boolean
         get() = query.isBlank() && listOf(artist, album, title, playlist, genre).all { it.isNullOrBlank() }
@@ -39,7 +40,7 @@ data class VoiceRequest(
         if (focus != VoiceFocus.Any || listOf(artist, album, title).any { it != null }) return this
         val parts = query.split(BY, limit = 2)
         if (parts.size != 2 || parts.any { it.isBlank() }) return this
-        return copy(title = parts[0].trim(), artist = parts[1].trim())
+        return copy(title = parts[0].trim(), artist = parts[1].trim(), sentence = query)
     }
 }
 
@@ -104,6 +105,12 @@ object VoiceSearch {
                 else -> anyPick(artists, albums, tracks, term, null)
             }
         }
+    }
+
+    fun exact(sentence: String, hubs: List<PlexHub>): VoicePick? {
+        val wanted = normalize(sentence)
+        val named = hubs.map { hub -> hub.copy(metadata = hub.metadata.filter { normalize(it.title) == wanted }) }
+        return anyPick(named.of("artist"), named.of("album"), named.of("track"), sentence, null).takeIf { it != VoicePick.None }
     }
 
     private fun anyPick(
