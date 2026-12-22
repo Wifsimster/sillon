@@ -52,6 +52,12 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE state IN ('QUEUED', 'DOWNLOADING') ORDER BY addedAt, discNumber, trackNumber LIMIT 1")
     suspend fun next(): DownloadEntity?
 
+    @Query(
+        "SELECT * FROM downloads WHERE serverId = :serverId AND state IN ('QUEUED', 'DOWNLOADING') " +
+            "ORDER BY addedAt, discNumber, trackNumber LIMIT 1",
+    )
+    suspend fun nextOf(serverId: String): DownloadEntity?
+
     @Query("SELECT * FROM downloads")
     suspend fun all(): List<DownloadEntity>
 
@@ -70,6 +76,28 @@ interface DownloadDao {
     @Query("UPDATE downloads SET state = 'QUEUED', progress = 0 WHERE state = 'FAILED'")
     suspend fun retryFailed()
 
+    @Query(
+        "UPDATE downloads SET state = 'QUEUED', progress = 0 " +
+            "WHERE serverId = :serverId AND state = 'FAILED' AND ratingKey IN (:keys)",
+    )
+    suspend fun retryFailed(serverId: String, keys: List<String>)
+
+    @Query("UPDATE downloads SET state = 'FAILED', progress = 0 WHERE serverId = :serverId AND state IN ('QUEUED', 'DOWNLOADING')")
+    suspend fun giveUp(serverId: String)
+
     @Query("DELETE FROM downloads WHERE serverId = :serverId AND ratingKey IN (:keys)")
     suspend fun delete(serverId: String, keys: List<String>)
+}
+
+const val MAX_QUERY_KEYS = 900
+
+suspend fun DownloadDao.getAll(serverId: String, keys: List<String>): List<DownloadEntity> =
+    keys.distinct().chunked(MAX_QUERY_KEYS).flatMap { get(serverId, it) }
+
+suspend fun DownloadDao.deleteAll(serverId: String, keys: List<String>) =
+    keys.distinct().chunked(MAX_QUERY_KEYS).forEach { delete(serverId, it) }
+
+suspend fun DownloadDao.enqueue(serverId: String, downloads: List<DownloadEntity>) {
+    downloads.map { it.ratingKey }.distinct().chunked(MAX_QUERY_KEYS).forEach { retryFailed(serverId, it) }
+    insert(downloads)
 }

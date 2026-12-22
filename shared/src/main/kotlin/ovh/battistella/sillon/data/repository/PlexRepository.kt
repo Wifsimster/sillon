@@ -27,6 +27,7 @@ import ovh.battistella.sillon.data.local.DownloadDao
 import ovh.battistella.sillon.data.network.NetworkMonitor
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
+import ovh.battistella.sillon.data.local.getAll
 import ovh.battistella.sillon.data.plex.ConnectionSelector
 import ovh.battistella.sillon.data.plex.PlexApi
 import ovh.battistella.sillon.data.plex.PlexDirectory
@@ -273,7 +274,7 @@ class PlexRepository @Inject constructor(
             return playable(keys.mapNotNull { byKey[it] })
         }
         val mode = settings.loudness.first()
-        val local = downloads.get(currentServer().machineId, keys).filter { it.isPlayableOffline() }.associateBy { it.ratingKey }
+        val local = downloads.getAll(currentServer().machineId, keys).filter { it.isPlayableOffline() }.associateBy { it.ratingKey }
         return keys.mapNotNull { local[it]?.toPlayable(mode) }
     }
 
@@ -629,7 +630,7 @@ class PlexRepository @Inject constructor(
 
     suspend fun playable(tracks: List<PlexMetadata>, fallbackArtworkUrl: String? = null): List<PlayableTrack> {
         val server = currentServer()
-        val local = downloads.get(server.machineId, tracks.map { it.ratingKey })
+        val local = downloads.getAll(server.machineId, tracks.map { it.ratingKey })
             .filter { it.isPlayableOffline() }
             .associateBy { it.ratingKey }
         val complete = coroutineScope {
@@ -856,10 +857,11 @@ class PlexRepository @Inject constructor(
     ) {
         val clientId = sessionStore.clientId()
         when (server.kind) {
-            ServerKind.PLEX -> api.timeline(clientId, server, ratingKey, state, timeMs, durationMs, continuing)
+            ServerKind.PLEX -> onReachable(server) { api.timeline(clientId, it, ratingKey, state, timeMs, durationMs, continuing) }
             ServerKind.JELLYFIN -> {
+                if (state == TimelineState.Paused && jellyfinStarted != ratingKey) return
                 val event = when {
-                    state == TimelineState.Stopped -> "Playing/Stopped".also { jellyfinStarted = null }
+                    state == TimelineState.Stopped -> "Playing/Stopped".also { if (jellyfinStarted == ratingKey) jellyfinStarted = null }
                     jellyfinStarted != ratingKey -> "Playing".also { jellyfinStarted = ratingKey }
                     else -> "Playing/Progress"
                 }
@@ -869,6 +871,19 @@ class PlexRepository @Inject constructor(
     }
 
     @Volatile private var jellyfinStarted: String? = null
+
+    private suspend fun onReachable(server: ServerEndpoint, block: suspend (ServerEndpoint) -> Unit) {
+        try {
+            block(server)
+        } catch (e: IOException) {
+            if (e is PlexHttpException || !network.isOnline()) throw e
+            val current = currentServer()
+            if (current.endpoint.kind != server.kind || current.endpoint.token != server.token) throw e
+            val fresh = (if (current.endpoint == server) reconnect(current) else current) ?: throw e
+            if (fresh.endpoint == server) throw e
+            block(fresh.endpoint)
+        }
+    }
 
     suspend fun endpoint(): ServerEndpoint = currentServer().endpoint
 

@@ -102,8 +102,12 @@ class JsonDownloadDao(private val file: File) : DownloadDao {
     override suspend fun album(serverId: String, albumKey: String): List<DownloadEntity> =
         rows.value.filter { it.serverId == serverId && it.albumKey == albumKey }.sortedWith(albumOrder)
 
-    override suspend fun next(): DownloadEntity? = rows.value
-        .filter { it.state == DownloadState.QUEUED || it.state == DownloadState.DOWNLOADING }
+    override suspend fun next(): DownloadEntity? = next(rows.value)
+
+    override suspend fun nextOf(serverId: String): DownloadEntity? = next(rows.value.filter { it.serverId == serverId })
+
+    private fun next(all: List<DownloadEntity>): DownloadEntity? = all
+        .filter { it.waiting }
         .sortedWith(compareBy<DownloadEntity> { it.addedAt }.thenBy(nullsFirst()) { it.discNumber }.thenBy(nullsFirst()) { it.trackNumber })
         .firstOrNull()
 
@@ -132,6 +136,25 @@ class JsonDownloadDao(private val file: File) : DownloadDao {
     override suspend fun retryFailed() = change { all ->
         all.map { if (it.state == DownloadState.FAILED) it.copy(state = DownloadState.QUEUED, progress = 0) else it }
     }
+
+    override suspend fun retryFailed(serverId: String, keys: List<String>) {
+        val wanted = keys.toSet()
+        change { all ->
+            all.map {
+                if (it.state == DownloadState.FAILED && it.serverId == serverId && it.ratingKey in wanted) {
+                    it.copy(state = DownloadState.QUEUED, progress = 0)
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
+    override suspend fun giveUp(serverId: String) = change { all ->
+        all.map { if (it.serverId == serverId && it.waiting) it.copy(state = DownloadState.FAILED, progress = 0) else it }
+    }
+
+    private val DownloadEntity.waiting: Boolean get() = state == DownloadState.QUEUED || state == DownloadState.DOWNLOADING
 
     override suspend fun delete(serverId: String, keys: List<String>) {
         val wanted = keys.toSet()
