@@ -59,6 +59,7 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "--install-update" && args.size >= 2) exitProcess(SelfTest.installUpdate(File(args[1]), args.getOrNull(2)))
     val storage = DesktopStorage()
     val instance = SingleInstance.acquire(File(storage.privateDir, "sillon.lock")) ?: return
+    runCatching { storage.leaveInstallFolder() }
     val updates = UpdateInstaller(File(storage.privateDir, "updates"), AppGraph.runningVersion())
     if (Versions.isRelease(AppGraph.runningVersion()) && UpdateInstaller.installAtStartup(updates, DesktopPrefs(storage))) {
         instance.release()

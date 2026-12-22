@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import ovh.battistella.sillon.data.repository.NeverPlayedMode
 import ovh.battistella.sillon.data.settings.CachedLibraryPlays
@@ -31,8 +32,10 @@ class NeverPlayedViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            runCatching { radio.cachedPlays() }.getOrNull()?.let { _plays.value = it }
-            runCatching { radio.refreshPlays() }.getOrNull()?.let { _plays.value = it }
+            radio.section.collectLatest {
+                _plays.value = runCatching { radio.cachedPlays() }.getOrNull()
+                runCatching { radio.refreshPlays() }.getOrNull()?.let { _plays.value = it }
+            }
         }
     }
 

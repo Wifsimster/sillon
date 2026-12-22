@@ -9,13 +9,23 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import ovh.battistella.sillon.data.local.DownloadDao
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
+import ovh.battistella.sillon.data.local.deleteAll
+import ovh.battistella.sillon.data.local.enqueue
+import ovh.battistella.sillon.data.local.getAll
 import ovh.battistella.sillon.data.plex.PlexMetadata
 import ovh.battistella.sillon.data.repository.PlexRepository
+import ovh.battistella.sillon.data.session.Session
 import ovh.battistella.sillon.data.settings.SettingsStore
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -57,17 +67,26 @@ class DownloadManager @Inject constructor(
                 albumGainDb = loudness[track.ratingKey]?.album,
             )
         }
-        dao.insert(rows)
+        dao.enqueue(serverId, rows)
         schedule()
     }
 
     suspend fun delete(serverId: String, ratingKeys: List<String>) {
         if (ratingKeys.isEmpty()) return
-        dao.get(serverId, ratingKeys).forEach { download ->
+        dao.getAll(serverId, ratingKeys).forEach { download ->
             download.filePath?.let { File(it).delete() }
             DownloadFiles.partFile(context, serverId, download.ratingKey).delete()
         }
-        dao.delete(serverId, ratingKeys)
+        dao.deleteAll(serverId, ratingKeys)
+    }
+
+    fun follow(scope: CoroutineScope): Job = scope.launch {
+        repository.session.map { (it as? Session.Ready)?.server?.machineId }.distinctUntilChanged().filterNotNull()
+            .collect { serverId -> runCatching { resume(serverId) } }
+    }
+
+    private suspend fun resume(serverId: String) {
+        if (dao.nextOf(serverId) != null) schedule(ExistingWorkPolicy.KEEP)
     }
 
     suspend fun retryFailed() {
@@ -75,7 +94,7 @@ class DownloadManager @Inject constructor(
         schedule()
     }
 
-    suspend fun schedule(replace: Boolean = false) {
+    suspend fun schedule(policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) {
         val wifiOnly = settings.downloadOnWifiOnly.first()
         val request = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setConstraints(
@@ -86,13 +105,12 @@ class DownloadManager @Inject constructor(
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .apply { if (!wifiOnly) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
             .build()
-        val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, request)
     }
 
     suspend fun setWifiOnly(value: Boolean) {
         settings.setDownloadOnWifiOnly(value)
-        if (dao.next() != null) schedule(replace = true)
+        if (dao.next() != null) schedule(ExistingWorkPolicy.REPLACE)
     }
 
     private companion object {

@@ -283,12 +283,12 @@ fun CollectionScreen(app: AppState, entry: StackEntry, kind: CollectionKind, key
                     )
                 }
             }
-            itemsIndexed(shown, key = { index, track -> "$index-${track.key}" }) { _, track ->
+            itemsIndexed(shown, key = { index, track -> "$index-${track.key}" }) { index, track ->
                 TrackRow(
                     track = track,
                     playing = now.current?.ratingKey == track.key,
                     skipped = skipOneStar && ratings.book.isOneStar(track.key, track.rating),
-                    onPlay = { model.play(track.key, playOrder) },
+                    onPlay = { model.play(track.key, playOrder, copy = shown.take(index).count { it.key == track.key }) },
                     onPlayNext = { model.playNext(track.key) },
                     onAddToQueue = { model.addToQueue(track.key) },
                     showPopularity = showPopularity,
@@ -323,15 +323,17 @@ private fun DownloadButton(status: DownloadStatus, onDownload: () -> Unit, onRem
             Spacer(Modifier.width(8.dp))
             Text(strings.downloadFailed(status.failed))
         }
-        status.isStarted -> OutlinedButton(onClick = onRemove) {
-            Icon(Icons.Filled.Delete, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(strings.downloadRemove)
-        }
-        else -> OutlinedButton(onClick = onDownload) {
-            Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(strings.download)
+        else -> {
+            OutlinedButton(onClick = onDownload) {
+                Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(strings.download)
+            }
+            if (status.isStarted) {
+                Tooltip(strings.downloadRemove) {
+                    IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, strings.downloadRemove) }
+                }
+            }
         }
     }
 }

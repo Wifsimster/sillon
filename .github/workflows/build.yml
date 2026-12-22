@@ -253,6 +253,11 @@ jobs:
           "$installed" --self-test "$PWD/before.txt" || true
           echo "before: $(grep -c '^ok' before.txt) checks"
           test "$(grep -c '^ok' before.txt)" = "4"
+          inside="$(cygpath -u "$LOCALAPPDATA")/Sillon/files"
+          beside="$(cygpath -u "$LOCALAPPDATA")/SillonData/files"
+          mkdir -p "$inside" "$beside"
+          echo "inside the install folder" > "$inside/marker.txt"
+          echo "beside the install folder" > "$beside/marker.txt"
           next="$(cygpath -w "$(ls "$PWD"/desktop/build/compose/binaries/main-release/msi/*.msi)")"
           desktop/build/compose/binaries/main-release/app/Sillon/Sillon.exe --install-update "$next" "$(cygpath -w "$installed")"
           log="$(cygpath -u "$TEMP")/sillon-update/install.log"
@@ -272,6 +277,8 @@ jobs:
           "$installed" --self-test "$PWD/after.txt" || true
           cat after.txt
           test "$(grep -c '^ok' after.txt)" = "5"
+          if [ -f "$inside/marker.txt" ]; then echo "the installer kept its own folder"; else echo "the installer emptied its own folder"; fi
+          grep -q "beside" "$beside/marker.txt"
 
       - name: Stage the installer
         run: |

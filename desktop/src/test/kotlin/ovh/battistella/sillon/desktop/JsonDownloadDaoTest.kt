@@ -9,6 +9,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
+import ovh.battistella.sillon.data.local.deleteAll
+import ovh.battistella.sillon.data.local.enqueue
+import ovh.battistella.sillon.data.local.getAll
 import ovh.battistella.sillon.desktop.platform.JsonDownloadDao
 import java.io.File
 
@@ -88,5 +91,41 @@ class JsonDownloadDaoTest {
     fun `a damaged file starts empty`() = runTest {
         File(folder.root, "downloads.json").writeText("{ not json")
         assertEquals(emptyList<DownloadEntity>(), dao().all())
+    }
+
+    @Test
+    fun `downloading again puts failed tracks back in line and leaves the others`() = runTest {
+        val dao = dao()
+        dao.enqueue("s", listOf(row("a"), row("b"), row("c")))
+        dao.complete("s", "a", "/music/a.flac", 42, null)
+        dao.setState("s", "b", DownloadState.FAILED, 0)
+        dao.enqueue("s", listOf(row("a"), row("b"), row("d")))
+        assertEquals(
+            mapOf("a" to DownloadState.DONE, "b" to DownloadState.QUEUED, "c" to DownloadState.QUEUED, "d" to DownloadState.QUEUED),
+            dao.all().associate { it.ratingKey to it.state },
+        )
+    }
+
+    @Test
+    fun `the next download of a server ignores the other servers`() = runTest {
+        val dao = dao()
+        dao.insert(listOf(row("a", server = "one", addedAt = 1), row("b", server = "two", addedAt = 2)))
+        assertEquals("a", dao.next()?.ratingKey)
+        assertEquals("b", dao.nextOf("two")?.ratingKey)
+        assertNull(dao.nextOf("three"))
+        dao.giveUp("two")
+        assertNull(dao.nextOf("two"))
+        assertEquals(DownloadState.QUEUED, dao.get("one", listOf("a")).single().state)
+    }
+
+    @Test
+    fun `any number of tracks can be looked up and removed`() = runTest {
+        val dao = dao()
+        val keys = (1..2_500).map { it.toString() }
+        dao.insert(keys.map { row(it) })
+        assertEquals(keys.toSet(), dao.getAll("s", keys + keys).map { it.ratingKey }.toSet())
+        assertEquals(2_500, dao.getAll("s", keys + keys).size)
+        dao.deleteAll("s", keys)
+        assertEquals(0, dao.all().size)
     }
 }

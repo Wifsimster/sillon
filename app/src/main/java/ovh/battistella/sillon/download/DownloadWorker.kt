@@ -12,6 +12,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -37,16 +38,13 @@ class DownloadWorker @AssistedInject constructor(
     private val client: OkHttpClient,
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val server = runCatching { repository.endpoint() }.getOrNull() ?: return@withContext Result.success()
-        val serverId = repository.currentServerId()
         var done = 0
+        val failures = mutableMapOf<String, Int>()
         while (true) {
             coroutineContext.ensureActive()
-            val download = dao.next() ?: break
-            if (download.serverId != serverId) {
-                dao.setState(download.serverId, download.ratingKey, DownloadState.FAILED, 0)
-                continue
-            }
+            val server = runCatching { repository.endpoint() }.getOrNull() ?: break
+            val serverId = runCatching { repository.currentServerId() }.getOrNull() ?: break
+            val download = dao.nextOf(serverId) ?: break
             runCatching { setForeground(foregroundInfo(download.title, done)) }
             try {
                 fetch(download, server)
@@ -55,16 +53,30 @@ class DownloadWorker @AssistedInject constructor(
                 dao.setState(download.serverId, download.ratingKey, DownloadState.FAILED, 0)
             } catch (e: IOException) {
                 coroutineContext.ensureActive()
-                dao.setState(download.serverId, download.ratingKey, DownloadState.QUEUED, 0)
-                return@withContext if (runAttemptCount < MAX_ATTEMPTS) {
-                    Result.retry()
-                } else {
-                    dao.setState(download.serverId, download.ratingKey, DownloadState.FAILED, 0)
-                    Result.failure()
+                if (serverAnswers(download)) {
+                    val tries = (failures[download.ratingKey] ?: 0) + 1
+                    failures[download.ratingKey] = tries
+                    val state = if (tries < TRACK_ATTEMPTS) DownloadState.QUEUED else DownloadState.FAILED
+                    dao.setState(download.serverId, download.ratingKey, state, 0)
+                    continue
                 }
+                dao.setState(download.serverId, download.ratingKey, DownloadState.QUEUED, 0)
+                if (runAttemptCount < MAX_ATTEMPTS) return@withContext Result.retry()
+                dao.giveUp(download.serverId)
+                return@withContext Result.failure()
             }
         }
         Result.success()
+    }
+
+    private suspend fun serverAnswers(download: DownloadEntity): Boolean = try {
+        repository.metadata(download.ratingKey)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        coroutineContext.ensureActive()
+        e is PlexHttpException || e !is IOException
     }
 
     private suspend fun fetch(download: DownloadEntity, server: ServerEndpoint) {
@@ -104,6 +116,10 @@ class DownloadWorker @AssistedInject constructor(
                 }
             }
             if (total > 0 && written != total) throw IOException("Truncated: $written of $total bytes")
+        }
+        if (dao.get(download.serverId, listOf(download.ratingKey)).isEmpty()) {
+            part.delete()
+            return
         }
         if (!part.renameTo(target)) throw IOException("Could not move ${part.name}")
 
@@ -155,6 +171,7 @@ class DownloadWorker @AssistedInject constructor(
         const val CHANNEL_ID = "downloads"
         const val NOTIFICATION_ID = 4_001
         const val MAX_ATTEMPTS = 5
+        const val TRACK_ATTEMPTS = 3
         const val BUFFER_SIZE = 64 * 1024
         const val PROGRESS_STEP = 5
         const val ARTWORK_PX = 600

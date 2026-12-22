@@ -43,7 +43,10 @@ class SignInViewModel @Inject constructor(
                     delay(POLL_INTERVAL_MS)
                     for (pin in listOf(pins.browser, pins.link)) {
                         val approved = runCatching { repository.completeSignInIfApproved(pin) }.getOrDefault(false)
-                        if (approved) return@launch
+                        if (approved) {
+                            job = null
+                            return@launch
+                        }
                     }
                 }
                 _state.value = SignInState.Expired

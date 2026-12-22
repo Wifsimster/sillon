@@ -3,6 +3,7 @@ package ovh.battistella.sillon.desktop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -30,6 +31,7 @@ import ovh.battistella.sillon.desktop.update.Updater
 import ovh.battistella.sillon.desktop.update.Versions
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 class UpdaterTest {
     @get:Rule val folder = TemporaryFolder()
@@ -40,6 +42,7 @@ class UpdaterTest {
     private var published = "1.27.0"
     private var checksum = sha256(installer)
     private var withInstaller = true
+    private var slowly = false
     private val launched = mutableListOf<List<String>>()
     private lateinit var prefs: DesktopPrefs
 
@@ -76,7 +79,9 @@ class UpdaterTest {
             override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
                 "/repo/releases/latest" -> MockResponse().setBody(releaseJson(published))
                 "/repo/releases/tags/v1.27.0" -> MockResponse().setBody(releaseJson("1.27.0"))
-                "/download/Sillon-windows-x64.msi" -> MockResponse().setBody(Buffer().write(installer))
+                "/download/Sillon-windows-x64.msi" -> MockResponse().setBody(Buffer().write(installer)).apply {
+                    if (slowly) throttleBody(30_000, 100, TimeUnit.MILLISECONDS)
+                }
                 "/download/SHA256SUMS-windows.txt" -> MockResponse().setBody("$checksum  Sillon-windows-x64.msi\n")
                 else -> MockResponse().setResponseCode(404)
             }
@@ -265,6 +270,31 @@ class UpdaterTest {
         assertEquals(UpdateState.Idle, updater.state.value)
         updater.check(manual = true)
         assertTrue(updater.state.value is UpdateState.Ready)
+    }
+
+    @Test
+    fun `skipping a version while it downloads stops it for good`() = runBlocking {
+        slowly = true
+        val updater = updater("1.26.0")
+        val check = scope.async { updater.check(manual = false) }
+        val deadline = System.currentTimeMillis() + 5_000
+        while (updater.state.value !is UpdateState.Downloading && System.currentTimeMillis() < deadline) Thread.sleep(5)
+        assertTrue(updater.state.value is UpdateState.Downloading)
+        updater.skip()
+        assertTrue(check.await())
+        assertEquals(UpdateState.Idle, updater.state.value)
+        assertEquals("1.27.0", prefs.skippedVersion())
+        assertFalse(UpdateInstaller.installAtStartup(installer("1.26.0"), prefs))
+        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `a version skipped after its download does not install at the next start`() = runBlocking {
+        updater("1.26.0").check(manual = false)
+        prefs.setSkippedVersion("1.27.0")
+        assertFalse(UpdateInstaller.installAtStartup(installer("1.26.0"), prefs))
+        updater("1.26.0").check(manual = true)
+        assertTrue(UpdateInstaller.installAtStartup(installer("1.26.0"), prefs))
     }
 
     @Test

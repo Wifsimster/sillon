@@ -14,12 +14,13 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Why a Sonos session ended without the user asking. */
 enum class SonosLoss {
@@ -62,6 +63,7 @@ class SonosPlayer(
 
     private val base = group.coordinator.baseUrl
     private val commands = Mutex()
+    private val wake = Channel<Unit>(Channel.CONFLATED)
     private var entries: List<Entry> = emptyList()
     private var nextUid = 0L
     private var status: SonosStatus? = null
@@ -111,7 +113,8 @@ class SonosPlayer(
 
     private suspend fun follow() {
         while (scope.isActive && !lost) {
-            delay(health.nextPollMs(status?.playWhenReady == true))
+            val commanded = withTimeoutOrNull(health.nextPollMs(status?.playWhenReady == true)) { wake.receive() }
+            if (commanded != null) continue
             commands.withLock {
                 runCatching { poll() }.onFailure {
                     Log.w(TAG, "poll failed: ${it.message}")
@@ -184,6 +187,7 @@ class SonosPlayer(
             runCatching { block() }.onFailure { Log.w(TAG, "command failed: ${it.message}") }
             runCatching { poll() }
         }
+        wake.trySend(Unit)
         Unit
     }
 

@@ -72,6 +72,14 @@ class SourceRecoveryTest {
     }
 
     @Test
+    fun `a download whose file is gone plays from the server, once`() {
+        val recovery = SourceRecovery()
+        val gone = PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+        assertEquals(Action.REFRESH, recovery.decide("9", "file:///data/downloads/9.flac", gone, nowMs = 0))
+        assertEquals(Action.GIVE_UP, recovery.decide("9", "file:///data/downloads/9.flac", gone, nowMs = 1))
+    }
+
+    @Test
     fun `reading errors count as source errors, decoding and audio output ones don't`() {
         assertTrue(SourceRecovery.isSourceError(PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
         assertTrue(SourceRecovery.isSourceError(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND))

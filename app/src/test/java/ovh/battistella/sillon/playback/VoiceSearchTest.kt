@@ -58,6 +58,15 @@ class VoiceSearchTest {
     }
 
     @Test
+    fun `a title with by in it is found whole before being cut in two`() {
+        val request = VoiceRequest.from("Stand By Me", null)
+        val whole = PlexMetadata(ratingKey = "t9", type = "track", title = "Stand by Me", grandparentTitle = "Synthetic Band")
+        assertEquals("Stand By Me", request.sentence)
+        assertEquals(VoicePick.Tracks(listOf(whole)), VoiceSearch.exact("Stand By Me", hubs(whole, song)))
+        assertEquals(null, VoiceSearch.exact("Night Drive by Synthetic Band", hubs(song, album, artist)))
+    }
+
+    @Test
     fun `a song with an artist plays that artist's version first`() {
         val request = VoiceRequest.from("Night Drive by Synthetic Band", null)
         val pick = VoiceSearch.pick(request, hubs(song, coverSong))

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -65,29 +66,29 @@ class ArtistViewModel @Inject constructor(
     fun load() {
         _state.value = Load.Loading
         viewModelScope.launch {
-            _state.value = runCatching {
-                val server = repository.endpoint()
-                val artist = async { repository.metadata(key) }
-                val records = repository.albumsOf(key).sortedByDescending { it.year ?: 0 }
-                val albums = records
-                    .map {
-                        TileUi(
-                            it.ratingKey,
-                            it.title,
-                            it.year?.toString(),
-                            repository.artworkUrl(server, it.thumb, TILE_ART_PX),
-                        )
-                    }
-                val a = artist.await()
-                Load.Ready(
-                    ArtistUi(
-                        name = a?.title.orEmpty(),
-                        artworkUrl = repository.artworkUrl(server, a?.thumb, HEADER_ART_PX),
-                        albums = albums,
-                        years = records.mapNotNull { it.year },
-                    ),
-                )
-            }.getOrElse { it.toFailed() }
+            _state.value = runCatching { Load.Ready(fetch()) }.getOrElse { it.toFailed() }
         }
+    }
+
+    private suspend fun fetch(): ArtistUi = coroutineScope {
+        val server = repository.endpoint()
+        val artist = async { repository.metadata(key) }
+        val records = repository.albumsOf(key).sortedByDescending { it.year ?: 0 }
+        val albums = records
+            .map {
+                TileUi(
+                    it.ratingKey,
+                    it.title,
+                    it.year?.toString(),
+                    repository.artworkUrl(server, it.thumb, TILE_ART_PX),
+                )
+            }
+        val a = artist.await()
+        ArtistUi(
+            name = a?.title.orEmpty(),
+            artworkUrl = repository.artworkUrl(server, a?.thumb, HEADER_ART_PX),
+            albums = albums,
+            years = records.mapNotNull { it.year },
+        )
     }
 }

@@ -158,13 +158,14 @@ class PlaybackConnection @Inject constructor(
         val book = ratings.value.book
         val oneStar = { i: Int -> book.isOneStar(tracks[i].ratingKey, tracks[i].userRating) }
         withController {
-            shuffleModeEnabled = shuffle
+            if (!shuffle) shuffleModeEnabled = false
             val start = when {
                 shuffle -> items.indices.filterNot(oneStar).randomOrNull() ?: items.indices.random()
                 pickStart && skipOneStar.value -> OneStarSkip.start(startIndex.coerceIn(0, items.lastIndex), items.size, oneStar)
                 else -> startIndex.coerceIn(0, items.lastIndex)
             }
             setMediaItems(items, start, 0L)
+            if (shuffle) shuffleModeEnabled = true
             prepare()
             play()
         }

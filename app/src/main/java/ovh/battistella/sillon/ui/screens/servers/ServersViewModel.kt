@@ -25,11 +25,14 @@ class ServersViewModel @Inject constructor(
     private val _state = MutableStateFlow<Load<ServersUi>>(Load.Loading)
     val state = _state.asStateFlow()
 
-    init {
-        load()
+    private var asked = false
+
+    fun loadIfIdle() {
+        if (!asked) load()
     }
 
     fun load() {
+        asked = true
         _state.value = Load.Loading
         viewModelScope.launch {
             _state.value = runCatching { Load.Ready(ServersUi(repository.servers())) }
@@ -43,13 +46,13 @@ class ServersViewModel @Inject constructor(
         _state.value = Load.Ready(current.copy(connecting = server.name, unreachable = null))
         viewModelScope.launch {
             val ok = runCatching { repository.select(server) }.getOrDefault(false)
-            if (!ok) {
-                _state.value = Load.Ready(current.copy(connecting = null, unreachable = server.name))
-            }
+            asked = !ok
+            _state.value = Load.Ready(current.copy(connecting = null, unreachable = server.name.takeUnless { ok }))
         }
     }
 
     fun signOut() {
+        asked = false
         viewModelScope.launch { repository.signOut() }
     }
 }

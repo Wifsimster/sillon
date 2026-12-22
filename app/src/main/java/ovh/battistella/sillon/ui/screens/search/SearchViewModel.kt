@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -140,6 +142,12 @@ class SearchViewModel @Inject constructor(
             online.filter { it }.collect { refreshHome() }
         }
         viewModelScope.launch {
+            repository.musicSectionKey.distinctUntilChanged().drop(1).collect {
+                retry()
+                refreshHome()
+            }
+        }
+        viewModelScope.launch {
             // Listening keeps sleeve wear counting; each new count may change the classics.
             sleeveWear.levels.distinctUntilChanged().collect { runCatching { searchHome.refreshClassics() } }
         }
@@ -153,7 +161,10 @@ class SearchViewModel @Inject constructor(
                 delay(DEBOUNCE_MS)
                 _state.value = SearchState.Loading
                 _state.value = runCatching { SearchState.Ready(search(q)) }
-                    .getOrElse { SearchState.Failed(it.message ?: it.javaClass.simpleName) }
+                    .getOrElse {
+                        if (it is CancellationException) throw it
+                        SearchState.Failed(it.message ?: it.javaClass.simpleName)
+                    }
             }
         }
     }

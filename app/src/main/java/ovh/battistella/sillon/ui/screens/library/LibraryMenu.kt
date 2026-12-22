@@ -24,10 +24,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.activity.ServerActivityWatch
+import ovh.battistella.sillon.data.network.NetworkMonitor
 import ovh.battistella.sillon.data.plex.PlexDirectory
 import ovh.battistella.sillon.data.repository.PlexRepository
 import javax.inject.Inject
@@ -38,6 +41,7 @@ data class LibraryMenuUi(val sections: List<PlexDirectory> = emptyList(), val cu
 class LibraryMenuViewModel @Inject constructor(
     private val repository: PlexRepository,
     activityWatch: ServerActivityWatch,
+    network: NetworkMonitor,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryMenuUi())
     val state = _state.asStateFlow()
@@ -49,7 +53,7 @@ class LibraryMenuViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            repository.musicSectionKey.collect {
+            combine(repository.musicSectionKey, network.online) { key, online -> key to online }.distinctUntilChanged().collect {
                 runCatching {
                     _state.value = LibraryMenuUi(repository.musicSections(), repository.currentMusicSection()?.key)
                 }

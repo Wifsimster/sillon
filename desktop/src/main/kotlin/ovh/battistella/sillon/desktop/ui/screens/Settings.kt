@@ -168,11 +168,11 @@ fun SettingsScreen(app: AppState) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
             OutlinedButton(onClick = {
                 graph.playback.stop()
-                scope.launch { graph.repository.changeServer() }
+                graph.scope.launch { graph.repository.changeServer() }
             }) { Text(strings.changeServer) }
             OutlinedButton(onClick = {
                 graph.playback.stop()
-                scope.launch { graph.repository.signOut() }
+                graph.scope.launch { graph.repository.signOut() }
             }) { Text(strings.signOut) }
         }
         Header(strings.settingsAbout)
