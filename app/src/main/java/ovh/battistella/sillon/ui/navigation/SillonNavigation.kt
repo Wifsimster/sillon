@@ -5,6 +5,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -149,22 +151,24 @@ private fun LibraryNavHost() {
 
     Scaffold(
         bottomBar = {
-            if (!onPlayerScreen) {
-                Column {
-                    AnimatedVisibility(
-                        visible = resumed != null,
-                        enter = slideInVertically { it },
-                        exit = slideOutVertically { it },
-                    ) {
-                        shownResumed?.let { notice ->
-                            ResumedBanner(
-                                deviceName = notice.deviceName,
-                                onUndo = continuity::undo,
-                                onDismiss = continuity::dismiss,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
+            Column {
+                AnimatedVisibility(
+                    visible = resumed != null,
+                    enter = slideInVertically { it },
+                    exit = slideOutVertically { it },
+                ) {
+                    shownResumed?.let { notice ->
+                        ResumedBanner(
+                            deviceName = notice.deviceName,
+                            onUndo = continuity::undo,
+                            onDismiss = continuity::dismiss,
+                            modifier = Modifier
+                                .then(if (onPlayerScreen) Modifier.navigationBarsPadding() else Modifier)
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
+                }
+                if (!onPlayerScreen) {
                     AnimatedVisibility(
                         visible = player.hasMedia,
                         enter = slideInVertically { it },
@@ -282,7 +286,9 @@ private fun LibraryNavHost() {
                         ActivityScreen(onBack = back, contentPadding = bottom)
                     }
                     composable(Routes.PLAYER) {
-                        PlayerScreen(onClose = back, onTogether = openTogether)
+                        Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
+                            PlayerScreen(onClose = back, onTogether = openTogether)
+                        }
                     }
                 }
             }

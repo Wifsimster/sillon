@@ -41,7 +41,7 @@ class Playback(
     private data class Report(val key: String, val state: TimelineState, val timeMs: Long, val durationMs: Long, val continuing: Boolean)
 
     private val reports = Channel<Report>(Channel.UNLIMITED)
-    private val publishes = Channel<Pair<SavedQueue, Boolean>>(Channel.CONFLATED)
+    private val publishes = Channel<Triple<SavedQueue, Boolean, Boolean>>(Channel.CONFLATED)
     @Volatile private var mystery: SavedMystery? = null
     @Volatile private var lastCheck = 0L
     private val transitions = Channel<Transition>(Channel.UNLIMITED)
@@ -166,6 +166,7 @@ class Playback(
                 reportCurrent()
                 if (playing) continuity?.arm()
                 if (playing) startTicker() else stopTicker()
+                if (playing) publish(playing = true, start = true)
                 if (!playing) {
                     persist()
                     publish()
@@ -181,7 +182,7 @@ class Playback(
         }
         continuity?.let { sync ->
             scope.launch(Dispatchers.IO) {
-                for ((queue, playing) in publishes) runCatching { sync.publish(queue, playing) }
+                for ((queue, playing, start) in publishes) runCatching { sync.publish(queue, playing, start) }
             }
         }
     }
@@ -379,11 +380,11 @@ class Playback(
         mystery = null
     }
 
-    private fun publish(playing: Boolean = state.value.playing) {
+    private fun publish(playing: Boolean = state.value.playing, start: Boolean = false) {
         val continuity = continuity ?: return
         if (!continuity.armed) return
         val queue = snapshot(state.value) ?: return
-        publishes.trySend(queue to playing)
+        publishes.trySend(Triple(queue, playing, start))
     }
 
     fun release() {

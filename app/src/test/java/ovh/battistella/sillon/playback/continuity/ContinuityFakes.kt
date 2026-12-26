@@ -50,6 +50,7 @@ class FakePlayer(
 ) : ContinuityPlayer {
     var busy = false
     var playable = true
+    var adoptDelayMs = 0L
     val adopted = mutableListOf<RemotePlaybackState>()
     val restored = mutableListOf<SavedQueue?>()
 
@@ -60,6 +61,7 @@ class FakePlayer(
     override suspend fun saved(): SavedQueue? = savedQueue
 
     override suspend fun adopt(remote: RemotePlaybackState): Boolean {
+        if (adoptDelayMs > 0) delay(adoptDelayMs)
         if (!playable) return false
         adopted += remote
         queue = remote.toSavedQueue()
