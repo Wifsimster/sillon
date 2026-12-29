@@ -112,7 +112,6 @@ fun main(args: Array<String>) {
             onPreviewKeyEvent = { handleShortcut(it, app) },
         ) {
             window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
-            // Each size is drawn for itself; scaled down from one large image, the groove blurs.
             LaunchedEffect(window) { if (windowIcons.isNotEmpty()) window.iconImages = windowIcons }
             DisposableEffect(window) {
                 val focus = object : WindowAdapter() {

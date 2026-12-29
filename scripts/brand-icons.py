@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Draws the Windows icons, the logo SVGs, the store icon and the installer images.
-
-Run from anywhere: python3 scripts/brand-icons.py (needs Pillow).
-"""
 import io
 import struct
 from math import cos, pi, sin
@@ -26,9 +22,7 @@ class Mark(NamedTuple):
     hole: float
 
 
-# The logo's own proportions, enlarged to fill a tile that no launcher mask crops.
 FULL = Mark(outer=43.4, inner=21.7, turns=2.75, stroke=3.64, label=15.4, hole=3.36)
-# Below 64 px the 2.75 turns blur into grey: fewer, thicker turns stay readable.
 MEDIUM = Mark(outer=43.5, inner=25, turns=1.75, stroke=5.6, label=16, hole=3.6)
 SMALL = Mark(outer=43.5, inner=29, turns=1.15, stroke=7.4, label=18, hole=0)
 
@@ -64,7 +58,6 @@ def tile(size, mark, background=VINYL, groove=SLEEVE, corner=CORNER):
     dot(CENTER, CENTER, mark.label, LABEL)
     if mark.hole:
         dot(CENTER, CENTER, mark.hole, background)
-    # Colour and alpha are scaled apart, so the corners keep no dark or light fringe.
     image = image.resize((size, size), Image.Resampling.BOX)
     image.putalpha(mask.resize((size, size), Image.Resampling.BOX))
     return image
@@ -82,7 +75,6 @@ def svg(mark, background, groove):
 
 
 def dib(image):
-    """A 32-bit bitmap entry, which every Windows version reads at small sizes."""
     w, h = image.size
     pixels = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM).tobytes("raw", "BGRA")
     and_mask = bytes(((w + 31) // 32) * 4 * h)

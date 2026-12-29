@@ -156,7 +156,6 @@ fun SillonMark(modifier: Modifier = Modifier, groove: Color, label: Color = Bran
     }
 }
 
-// The spiral and its stroke reach 32.3 from the centre: the mark fills its box, with no margin.
 private const val VIEWPORT = 66f
 private const val CENTER = VIEWPORT / 2
 
