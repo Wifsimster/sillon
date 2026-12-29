@@ -127,7 +127,7 @@ fun Cover(
     var loaded by remember(url) { mutableStateOf(false) }
     val worn = if (wear != null && loaded) Modifier.sleeveWear(wear) else Modifier
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh).then(worn), contentAlignment = Alignment.Center) {
-        if (!loaded) SillonMark(Modifier.fillMaxSize().padding(6.dp), groove = MaterialTheme.colorScheme.outlineVariant)
+        if (!loaded) SillonMark(Modifier.fillMaxSize(0.58f), groove = MaterialTheme.colorScheme.outlineVariant)
         if (url != null) {
             AsyncImage(
                 model = remember(url) { localFile(url) ?: url },
@@ -156,8 +156,8 @@ fun SillonMark(modifier: Modifier = Modifier, groove: Color, label: Color = Bran
     }
 }
 
-private const val VIEWPORT = 108f
-private const val CENTER = 54f
+private const val VIEWPORT = 66f
+private const val CENTER = VIEWPORT / 2
 
 private fun spiralPoints(): List<Pair<Float, Float>> {
     val outer = 31.0

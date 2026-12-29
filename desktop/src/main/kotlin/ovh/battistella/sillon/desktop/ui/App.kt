@@ -146,7 +146,7 @@ private fun Sidebar(app: AppState) {
     Column(Modifier.width(232.dp).fillMaxHeight().background(MaterialTheme.colorScheme.background).padding(12.dp)) {
         DragArea(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SillonMark(Modifier.size(40.dp), groove = MaterialTheme.colorScheme.onSurface)
+                SillonMark(Modifier.size(36.dp), groove = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.width(8.dp))
                 Text("Sillon", style = MaterialTheme.typography.headlineSmall)
             }
