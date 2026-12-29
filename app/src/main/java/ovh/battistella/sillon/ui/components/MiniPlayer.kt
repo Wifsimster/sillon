@@ -1,6 +1,8 @@
 package ovh.battistella.sillon.ui.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,24 +37,19 @@ fun MiniPlayer(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val openLabel = stringResource(R.string.player_open)
     Surface(
-        tonalElevation = 3.dp,
-        modifier = modifier.fillMaxWidth(),
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier.fillMaxWidth().semantics { onClick(openLabel, null) },
     ) {
         Column {
-            LinearProgressIndicator(
-                progress = {
-                    if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
             Row(
-                modifier = Modifier
-                    .clickable(onClickLabel = stringResource(R.string.player_open), onClick = onOpen)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(state.artworkUri, Modifier.size(44.dp), cornerRadius = 6.dp)
+                Artwork(state.artworkUri, Modifier.size(44.dp), cornerRadius = 8.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(state.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -75,6 +72,15 @@ fun MiniPlayer(
                     Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next))
                 }
             }
+            LinearProgressIndicator(
+                progress = {
+                    if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+                },
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
         }
     }
 }

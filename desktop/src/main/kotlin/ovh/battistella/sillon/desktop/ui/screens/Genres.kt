@@ -1,5 +1,9 @@
 package ovh.battistella.sillon.desktop.ui.screens
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.lerp
+import ovh.battistella.sillon.desktop.ui.components.SillonMark
+import ovh.battistella.sillon.desktop.ui.theme.Brand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -192,13 +196,21 @@ fun GenresScreen(app: AppState, entry: StackEntry) {
                 items(genres, key = { it.key }) { genre ->
                     Box(
                         Modifier.fillMaxWidth().height(96.dp).clip(MaterialTheme.shapes.medium)
-                            .background(Color(Genres.colorOf(genre.key)))
-                            .clickable { app.open(Screen.Genre(genre.key)) }
-                            .padding(16.dp),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { app.open(Screen.Genre(genre.key)) },
                     ) {
-                        Column(Modifier.align(Alignment.BottomStart)) {
-                            Text(genre.label, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(strings.albumCount(genre.albums.size), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                        SillonMark(
+                            Modifier.align(Alignment.BottomEnd).offset(x = 14.dp, y = 14.dp).size(72.dp),
+                            groove = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            label = lerp(Color(Genres.colorOf(genre.key)), Brand.Sleeve, 0.3f),
+                        )
+                        Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 64.dp)) {
+                            Text(genre.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                strings.albumCount(genre.albums.size),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

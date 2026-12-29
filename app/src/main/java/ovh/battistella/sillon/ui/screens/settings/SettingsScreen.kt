@@ -1,5 +1,16 @@
 package ovh.battistella.sillon.ui.screens.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
@@ -168,23 +179,13 @@ fun SettingsScreen(
             }
             item { listeningCache() }
             item { HorizontalDivider() }
-            item { SectionTitle(stringResource(R.string.settings_quality_wifi)) }
-            item { QualityChoices(wifiQuality, viewModel::setWifiQuality) }
-            item { HorizontalDivider() }
-            item { SectionTitle(stringResource(R.string.settings_quality_mobile)) }
-            item { QualityChoices(mobileQuality, viewModel::setMobileQuality) }
-            item { HorizontalDivider() }
-            item { SectionTitle(stringResource(R.string.settings_loudness)) }
+            item { SectionTitle(stringResource(R.string.settings_playback)) }
+            item { QualityEntry(stringResource(R.string.settings_quality_wifi), wifiQuality, viewModel::setWifiQuality) }
+            item { QualityEntry(stringResource(R.string.settings_quality_mobile), mobileQuality, viewModel::setMobileQuality) }
             item {
-                Text(
-                    stringResource(R.string.settings_loudness_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            item {
-                Choices(
+                ChoiceEntry(
+                    title = stringResource(R.string.settings_loudness),
+                    hint = stringResource(R.string.settings_loudness_hint),
                     options = LoudnessMode.entries,
                     selected = loudness,
                     label = {
@@ -199,7 +200,6 @@ fun SettingsScreen(
                     onSelect = viewModel::setLoudness,
                 )
             }
-            item { HorizontalDivider() }
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_sides)) },
@@ -318,41 +318,65 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun <T> Choices(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    options.forEach { option ->
-        ListItem(
-            headlineContent = { Text(label(option)) },
-            leadingContent = { RadioButton(selected = option == selected, onClick = null) },
-            modifier = Modifier.selectable(
-                selected = option == selected,
-                role = Role.RadioButton,
-                onClick = { onSelect(option) },
-            ),
-        )
-    }
+private fun <T> ChoiceEntry(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    hint: String? = null,
+) {
+    var choosing by remember { mutableStateOf(false) }
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(label(selected)) },
+        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(role = Role.Button) { choosing = true },
+    )
+    if (!choosing) return
+    AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (hint != null) Text(hint, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                options.forEach { option ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = option == selected, role = Role.RadioButton) {
+                                choosing = false
+                                onSelect(option)
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = option == selected, onClick = null)
+                        Text(
+                            label(option),
+                            Modifier.padding(start = 16.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.together_cancel)) } },
+    )
 }
 
 @Composable
-private fun QualityChoices(selected: StreamQuality, onSelect: (StreamQuality) -> Unit) {
-    StreamQuality.entries.forEach { quality ->
-        ListItem(
-            headlineContent = {
-                Text(
-                    quality.kbps?.let { stringResource(R.string.settings_quality_kbps, it) }
-                        ?: stringResource(R.string.settings_quality_original),
-                )
-            },
-            supportingContent = if (quality == StreamQuality.ORIGINAL) {
-                { Text(stringResource(R.string.settings_quality_original_hint)) }
-            } else {
-                null
-            },
-            leadingContent = { RadioButton(selected = quality == selected, onClick = null) },
-            modifier = Modifier.selectable(
-                selected = quality == selected,
-                role = Role.RadioButton,
-                onClick = { onSelect(quality) },
-            ),
-        )
-    }
+private fun QualityEntry(title: String, selected: StreamQuality, onSelect: (StreamQuality) -> Unit) {
+    ChoiceEntry(
+        title = title,
+        options = StreamQuality.entries,
+        selected = selected,
+        label = { quality ->
+            quality.kbps?.let { stringResource(R.string.settings_quality_kbps, it) } ?: stringResource(R.string.settings_quality_original)
+        },
+        onSelect = onSelect,
+        hint = stringResource(R.string.settings_quality_original_hint),
+    )
 }

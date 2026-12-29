@@ -7,6 +7,7 @@ import java.util.Locale
 
 interface Strings {
     val listen: String
+    val library: String
     val artists: String
     val albums: String
     val playlists: String
@@ -253,6 +254,7 @@ interface Strings {
 
 object EnglishStrings : Strings {
     override val listen = "Listen"
+    override val library = "Library"
     override val artists = "Artists"
     override val albums = "Albums"
     override val playlists = "Playlists"
@@ -440,13 +442,13 @@ object EnglishStrings : Strings {
     override val settingsPlayback = "Playback"
     override val settingsQuality = "Streaming quality"
     override val settingsQualityOriginal = "Original"
-    override val settingsQualityOriginalHint = "The file as it is on the server (FLAC, MP3…)"
+    override val settingsQualityOriginalHint = "“Original” plays the file as it is on the server (FLAC, MP3…)."
     override fun settingsQualityKbps(kbps: Int) = "$kbps kbps (AAC)"
     override val settingsLoudness = "Volume levelling"
     override val settingsLoudnessHint = "Evens out loudness between tracks with the gains your server measured (ReplayGain)."
     override val settingsLoudnessOff = "Off"
-    override val settingsLoudnessTrack = "Per track: every track at the same loudness"
-    override val settingsLoudnessAlbum = "Per album: keeps each album's own dynamics"
+    override val settingsLoudnessTrack = "Per track (even volume)"
+    override val settingsLoudnessAlbum = "Per album (keeps its dynamics)"
     override val settingsSkipOneStar = "Skip 1-star tracks"
     override val settingsSkipOneStarHint = "In albums and playlists. Double-click one to hear it anyway. Shuffle and radios never play them."
     override val settingsHiddenArtists = "Artists kept out of radios"
@@ -526,6 +528,7 @@ object EnglishStrings : Strings {
 
 object FrenchStrings : Strings {
     override val listen = "Écouter"
+    override val library = "Bibliothèque"
     override val artists = "Artistes"
     override val albums = "Albums"
     override val playlists = "Playlists"
@@ -713,13 +716,13 @@ object FrenchStrings : Strings {
     override val settingsPlayback = "Lecture"
     override val settingsQuality = "Qualité de streaming"
     override val settingsQualityOriginal = "Originale"
-    override val settingsQualityOriginalHint = "Le fichier tel qu'il est sur le serveur (FLAC, MP3…)"
+    override val settingsQualityOriginalHint = "« Originale » lit le fichier tel qu'il est sur le serveur (FLAC, MP3…)."
     override fun settingsQualityKbps(kbps: Int) = "$kbps kbit/s (AAC)"
     override val settingsLoudness = "Nivellement du volume"
     override val settingsLoudnessHint = "Égalise le volume entre les titres avec les gains mesurés par ton serveur (ReplayGain)."
     override val settingsLoudnessOff = "Désactivé"
-    override val settingsLoudnessTrack = "Par titre : tous les titres au même volume"
-    override val settingsLoudnessAlbum = "Par album : garde la dynamique propre à chaque album"
+    override val settingsLoudnessTrack = "Par titre (volume constant)"
+    override val settingsLoudnessAlbum = "Par album (garde ses nuances)"
     override val settingsSkipOneStar = "Passer les titres 1 étoile"
     override val settingsSkipOneStarHint = "Dans les albums et les playlists. Double-clique sur l'un d'eux pour l'écouter quand même. L'aléatoire et les radios ne les jouent jamais."
     override val settingsHiddenArtists = "Artistes écartés des radios"

@@ -2,23 +2,32 @@ package ovh.battistella.sillon.ui.screens.search
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,19 +52,32 @@ fun SearchHome(
     onAlbum: (String) -> Unit,
     onPlayAlbum: (String) -> Unit,
     contentPadding: PaddingValues,
+    onArtists: () -> Unit,
+    onAlbums: () -> Unit,
     onGenre: (String) -> Unit = {},
     onAllGenres: () -> Unit = {},
 ) {
+    val shortcuts: @Composable () -> Unit = { LibraryShortcuts(ui.online, onArtists, onAlbums) }
     when {
-        ui.loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-            val label = stringResource(R.string.search_home_loading)
-            CircularProgressIndicator(Modifier.semantics { contentDescription = label })
+        ui.loading -> Column {
+            shortcuts()
+            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                val label = stringResource(R.string.search_home_loading)
+                CircularProgressIndicator(Modifier.semantics { contentDescription = label })
+            }
         }
-        ui.isEmpty && !ui.online -> Message(stringResource(R.string.search_home_offline_empty))
-        ui.isEmpty && !ui.classicsNeedWear -> Message(stringResource(R.string.search_home_empty))
+        ui.isEmpty && !ui.online -> Column {
+            shortcuts()
+            Message(stringResource(R.string.search_home_offline_empty))
+        }
+        ui.isEmpty && !ui.classicsNeedWear -> Column {
+            shortcuts()
+            Message(stringResource(R.string.search_home_empty))
+        }
         else -> LazyColumn(
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
         ) {
+            item { shortcuts() }
             if (!ui.online) item { Note(stringResource(R.string.search_home_offline)) }
             if (ui.recent.isNotEmpty()) {
                 item { RowTitle(stringResource(R.string.search_home_recent)) }
@@ -79,6 +101,40 @@ fun SearchHome(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LibraryShortcuts(online: Boolean, onArtists: () -> Unit, onAlbums: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LibraryShortcut(Icons.Rounded.Person, stringResource(R.string.library_artists), online, onArtists, Modifier.weight(1f))
+        LibraryShortcut(Icons.Rounded.Album, stringResource(R.string.library_albums), online, onAlbums, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun LibraryShortcut(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val faded = scheme.onSurface.copy(alpha = 0.5f)
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        color = if (enabled) scheme.surfaceContainerHigh else scheme.surfaceContainerLow,
+        contentColor = if (enabled) scheme.onSurface else faded,
+        modifier = modifier.semantics { role = Role.Button },
+    ) {
+        Row(
+            Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = if (enabled) scheme.primary else faded)
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

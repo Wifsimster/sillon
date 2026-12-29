@@ -32,10 +32,12 @@ private val LightColors = lightColorScheme(
     onPrimaryContainer = Color(0xFF2C1600),
     secondary = Color(0xFFA0401C),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFDBCF),
-    onSecondaryContainer = Color(0xFF3A0B00),
+    secondaryContainer = Color(0xFFE6DCCD),
+    onSecondaryContainer = Brand.Vinyl,
     tertiary = Color(0xFF5D5F3A),
     onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE6DCCD),
+    onTertiaryContainer = Brand.Vinyl,
     background = Color(0xFFFBF6EE),
     onBackground = Brand.Vinyl,
     surface = Color(0xFFFBF6EE),
@@ -61,10 +63,12 @@ private val DarkColors = darkColorScheme(
     onPrimaryContainer = Color(0xFFFFDDB3),
     secondary = Color(0xFFFFB59E),
     onSecondary = Color(0xFF5A1900),
-    secondaryContainer = Color(0xFF7A2C0E),
-    onSecondaryContainer = Color(0xFFFFDBCF),
+    secondaryContainer = Color(0xFF342D27),
+    onSecondaryContainer = Brand.Sleeve,
     tertiary = Color(0xFFC6C89A),
     onTertiary = Color(0xFF2F3112),
+    tertiaryContainer = Color(0xFF342D27),
+    onTertiaryContainer = Brand.Sleeve,
     background = Brand.Vinyl,
     onBackground = Brand.Sleeve,
     surface = Brand.Vinyl,
@@ -91,10 +95,6 @@ private val SillonShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-/**
- * The brand's scheme with [accent] in the primary role and its tint in the secondary container,
- * and black surfaces when [pureBlack] (dark only). Vinyl, sleeve and the rust secondary stay.
- */
 fun sillonColorScheme(dark: Boolean, accent: ThemeAccent = ThemeAccent.AMBER, pureBlack: Boolean = false): ColorScheme {
     val base = if (dark) DarkColors else LightColors
     val tones = accent.tones(dark)
@@ -106,10 +106,6 @@ fun sillonColorScheme(dark: Boolean, accent: ThemeAccent = ThemeAccent.AMBER, pu
         onPrimaryContainer = Color(tones.onPrimaryContainer),
         inversePrimary = Color(inverse.primary),
         surfaceTint = Color(tones.primary),
-        // The rust containers (progress tracks, the Listen radio cards) clash with other accents:
-        // they take a soft tint of the accent instead. Rust itself stays the secondary colour.
-        secondaryContainer = Color(tones.primaryContainer),
-        onSecondaryContainer = Color(tones.onPrimaryContainer),
     )
     return if (dark && pureBlack) accented.blackened() else accented
 }

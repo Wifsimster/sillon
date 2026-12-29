@@ -1,5 +1,8 @@
 package ovh.battistella.sillon.ui.screens.mystery
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChipDefaults
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -26,7 +29,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -54,7 +56,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -250,30 +251,37 @@ fun MysteryCard(viewModel: MysteryViewModel = hiltViewModel(), enabled: Boolean 
     Card(
         onClick = viewModel::start,
         enabled = enabled && !starting,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             KraftSleeve(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).clearAndSetSemantics { })
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(
-                    stringResource(R.string.mystery_title),
-                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp),
-                )
+                Text(stringResource(R.string.mystery_title), style = MaterialTheme.typography.titleMedium)
                 Text(
                     stringResource(if (anyAlbum) R.string.mystery_hint_any else R.string.mystery_hint_rare),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FilterChip(
                     selected = anyAlbum,
                     onClick = { viewModel.setAnyAlbum(!anyAlbum) },
                     label = { Text(stringResource(R.string.mystery_any_album)) },
+                    leadingIcon = if (anyAlbum) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else {
+                        null
+                    },
                 )
                 problem?.let {
                     Text(stringResource(it.message()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
-            FilledIconButton(onClick = viewModel::start, enabled = enabled && !starting, modifier = Modifier.size(48.dp)) {
+            FilledTonalIconButton(onClick = viewModel::start, enabled = enabled && !starting, modifier = Modifier.size(48.dp)) {
                 if (starting) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {

@@ -97,7 +97,7 @@ class GenreRenders {
 
     @Test
     fun `TalkBack reads a genre tile with its album count and opens it`() {
-        show(Page("home") { SearchHome(homeUi(online = true), {}, {}, PaddingValues(), onGenre = { opened += it }) })
+        show(Page("home") { SearchHome(homeUi(online = true), {}, {}, PaddingValues(), {}, {}, onGenre = { opened += it }) })
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("All genres"))
         val node = compose.onNodeWithContentDescription("Heavy Metal, 1 album")
         assertEquals("Open the genre", node.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
@@ -117,8 +117,8 @@ class GenreRenders {
 
     private fun renderAll(lang: String) {
         listOf(
-            Page("home") { SearchHome(homeUi(online = true), {}, {}, PaddingValues()) },
-            Page("home-offline") { SearchHome(homeUi(online = false), {}, {}, PaddingValues()) },
+            Page("home") { SearchHome(homeUi(online = true), {}, {}, PaddingValues(), {}, {}) },
+            Page("home-offline") { SearchHome(homeUi(online = false), {}, {}, PaddingValues(), {}, {}) },
             Page("genre") { GenrePage(genreUi(online = true), false, false, {}, {}, {}, {}, PaddingValues()) },
             Page("genre-offline") { GenrePage(genreUi(online = false), false, false, {}, {}, {}, {}, PaddingValues()) },
             // After a shuffle that found no track to play.

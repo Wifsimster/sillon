@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -112,14 +111,17 @@ abstract class TogetherEntryRenders(private val locale: String) {
     @Test
     fun plexPlayerHasNoTogetherButton() {
         show { Player(together = false) }
-        compose.onAllNodesWithContentDescription(togetherLabel).assertCountEquals(0)
+        openMenu()
+        compose.onAllNodesWithText(togetherLabel).assertCountEquals(0)
+        compose.onAllNodesWithText(compose.activity.getString(R.string.track_radio)).assertCountEquals(1)
         save("together-player-plex")
     }
 
     @Test
     fun jellyfinPlayerHasTogetherButton() {
         show { Player(together = true) }
-        compose.onAllNodesWithContentDescription(togetherLabel).assertCountEquals(1)
+        openMenu()
+        compose.onAllNodesWithText(togetherLabel).assertCountEquals(1)
     }
 
     @Test

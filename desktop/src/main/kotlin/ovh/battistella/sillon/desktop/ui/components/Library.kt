@@ -99,12 +99,14 @@ fun TileGrid(
         columns = GridCells.Adaptive(168.dp),
         modifier = modifier.fillMaxSize(),
         state = state,
-        contentPadding = PaddingValues(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         if (header != null) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Box(Modifier.padding(horizontal = 6.dp, vertical = 12.dp)) { header() }
+            }
         }
         items(tiles, key = { it.key }) { tile -> Tile(tile, round, wear = Wear.of(wear, tile.key)) { onClick(tile) } }
     }

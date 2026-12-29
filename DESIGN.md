@@ -66,10 +66,15 @@ Material You (wallpaper colours, Android 12+), which overrides the accent. The
 accents are Amber (the default), Rust, Olive, Teal, Indigo and Plum
 (`ThemeAccent` in `shared/.../data/settings/ThemeChoices.kt`); each has a light
 and a dark tone that reads at WCAG AA on cream, vinyl and pure black. The accent takes
-the primary role, and its soft tint replaces the rust containers (progress
-tracks, the Listen radio cards), which would clash with it; the rust secondary,
-the warm surfaces and the logo's amber label stay. Everything is off by default: the brand's colours come first.
+the primary role only; the rust secondary, the warm surfaces, the neutral
+containers and the logo's amber label stay. Everything is off by default: the brand's colours come first.
 The Windows app has the same choices in its Settings → Appearance.
+
+Surfaces are neutral: cards, tiles, selected items and unplayed progress tracks
+are warm greys of the vinyl or the sleeve, never a tint of the accent. The
+accent is for what plays and for the main thing to touch: the play and shuffle
+buttons, the elapsed part of a track, the current track, the icon of the current
+page. A genre keeps its own colour on its small disc only.
 
 The player borrows its colour from the cover: the cover's average colour washes
 down from the top of the screen.
@@ -83,6 +88,22 @@ down from the top of the screen.
 
 Both are SIL Open Font License fonts, bundled in `res/font/` (≈ 260 KB), with
 their licences in [`docs/fonts/`](docs/fonts).
+
+## Layout
+
+- **One action first.** *Listen* opens on Shuffle, the largest card; the other
+  mixes follow in an even grid of equal tiles, then the radios.
+- **Labels rather than mute icons.** The phone's player keeps the output and the
+  queue in its header; the track radio, the share card and *Listen together* are
+  named entries of the *More options* menu. An icon alone has a content
+  description, and a tooltip on a computer.
+- **Controls never leave the screen.** In the player the cover gives way: it
+  shrinks on a small phone, and in landscape it sits beside the controls.
+- **Settings are rows.** A choice between several values is one row showing the
+  current one, which opens a dialog on the phone and a menu on a computer.
+- **Browse from Search.** On the phone, *Artists* and *Albums* open from the top
+  of the Search page; the bottom bar keeps its three tabs.
+- **Edges line up.** Titles, cards and covers share the same left edge.
 
 ## Shape and motion
 
@@ -99,7 +120,8 @@ their licences in [`docs/fonts/`](docs/fonts).
 
 The Windows app keeps the same identity: the same palette, Fraunces and
 DM Sans, the spiral on the sign-in screen and behind covers that are still
-loading. The layout is a desktop one: the library on the left, the page in the
+loading. The layout is a desktop one: on the left, *Listen* and *Search*, then the
+library as a named group, and the settings at the bottom; the page in the
 middle, the player along the bottom, the queue as a panel on the right. The
 cover still tints the full-size player. Corners, type scale and colour roles
 come from the same tables as above (`desktop/.../ui/theme/Theme.kt`).
