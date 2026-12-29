@@ -32,7 +32,7 @@ sourceSets {
         resources.srcDir(rootProject.file("app/src/main/res"))
         resources.srcDir("icons")
         resources.srcDir(layout.buildDirectory.dir("generated/sillon/resources"))
-        resources.include("font/*.ttf", "sillon.png", "sillon-version.txt")
+        resources.include("font/*.ttf", "sillon.png", "sillon-*.png", "sillon-version.txt")
     }
 }
 

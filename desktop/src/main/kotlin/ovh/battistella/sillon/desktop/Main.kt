@@ -52,6 +52,7 @@ import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.io.File
+import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
@@ -83,6 +84,9 @@ fun main(args: Array<String>) {
     val icon = AppGraph::class.java.getResourceAsStream("/sillon.png")?.use {
         BitmapPainter(Image.makeFromEncoded(it.readBytes()).toComposeImageBitmap())
     }
+    val windowIcons = WINDOW_ICON_SIZES.mapNotNull { size ->
+        AppGraph::class.java.getResource("/sillon-$size.png")?.let { url -> runCatching { ImageIO.read(url) }.getOrNull() }
+    }
     val strings = stringsFor()
     application {
         val windowState = rememberWindowState(
@@ -108,6 +112,8 @@ fun main(args: Array<String>) {
             onPreviewKeyEvent = { handleShortcut(it, app) },
         ) {
             window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
+            // Each size is drawn for itself; scaled down from one large image, the groove blurs.
+            LaunchedEffect(window) { if (windowIcons.isNotEmpty()) window.iconImages = windowIcons }
             DisposableEffect(window) {
                 val focus = object : WindowAdapter() {
                     override fun windowGainedFocus(e: WindowEvent?) = graph.playback.foreground()
@@ -185,6 +191,7 @@ private fun visiblePosition(saved: SavedPlacement?): WindowPosition {
 }
 
 private const val IMAGE_CACHE_BYTES = 256L * 1024 * 1024
+private val WINDOW_ICON_SIZES = listOf(16, 20, 24, 32, 40, 48, 64, 128, 256)
 private const val MIN_WIDTH = 960
 private const val MIN_HEIGHT = 600
 private const val TITLE_GRIP = 80

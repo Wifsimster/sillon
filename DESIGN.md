@@ -36,7 +36,14 @@ springs in, the groove is drawn from the rim to the label like a needle drop
 while the record turns, then the name and the tagline arrive. Source in
 [`brand/animation`](brand/animation) (Remotion): `npm install && npm run render`.
 
-Don't stretch the spiral or change its number of turns; don't put the label in
+**On a tile** (Windows, store icon, SVGs) the spiral fills about 84 % of the
+width. The Android launcher files keep their own scale: the system crops them.
+Below 64 px, 2¾ turns blur into grey, so the Windows icon has two drawings of
+its own: 1¾ turns up to 48 px, and just over one thick turn, without the spindle
+hole, up to 24 px. `python3 scripts/brand-icons.py` (needs Pillow) redraws the
+`.ico`, the PNGs, the SVGs, the store icon and the installer images.
+
+Apart from those small sizes, don't stretch the spiral or change its number of turns; don't put the label in
 another colour than amber except in monochrome uses.
 
 ## Colour
