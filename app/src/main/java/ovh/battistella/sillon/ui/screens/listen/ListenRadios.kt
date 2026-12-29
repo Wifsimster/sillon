@@ -150,7 +150,7 @@ private fun RadioCard(title: String, enabled: Boolean, loading: Boolean, onClick
     val faded = !enabled && !loading
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (faded) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.secondaryContainer,
+        color = if (faded) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.width(148.dp),
     ) {
         CompositionLocalProvider(
@@ -173,7 +173,12 @@ private fun RadioCard(title: String, enabled: Boolean, loading: Boolean, onClick
                     if (loading) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Icon(Icons.Rounded.Radio, contentDescription = null, modifier = Modifier.size(24.dp))
+                        Icon(
+                            Icons.Rounded.Radio,
+                            contentDescription = null,
+                            tint = if (faded) LocalContentColor.current else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                 }
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

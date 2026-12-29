@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -113,6 +115,33 @@ class SearchHomeRenders {
         compose.onNodeWithText("You are offline", substring = true).assertExists()
     }
 
+    @Test
+    fun `the artists and albums pages open from the top, whatever the history holds`() {
+        listOf(
+            Page("list", SearchHomeUi(recent = albums("r", 3))),
+            Page("first-run", SearchHomeUi()),
+            Page("loading", SearchHomeUi(loading = true)),
+        ).forEach {
+            opened.clear()
+            show(it)
+            compose.onNodeWithText("Artists").performClick()
+            compose.onNodeWithText("Albums").performClick()
+            assertEquals(it.name, listOf("artists", "albums"), opened)
+        }
+    }
+
+    @Test
+    fun `offline the artists and albums pages wait for the server`() {
+        listOf(
+            Page("list", SearchHomeUi(recent = albums("r", 1), online = false)),
+            Page("nothing", SearchHomeUi(online = false)),
+        ).forEach {
+            show(it)
+            compose.onNodeWithText("Artists").assertIsDisplayed().assertIsNotEnabled()
+            compose.onNodeWithText("Albums").assertIsDisplayed().assertIsNotEnabled()
+        }
+    }
+
     private fun renderAll(lang: String) {
         listOf(
             Page("online", SearchHomeUi(recent = albums("r", 6), classics = albums("c", 6))),
@@ -140,6 +169,8 @@ class SearchHomeRenders {
                                     onAlbum = { opened += it },
                                     onPlayAlbum = { played += it },
                                     contentPadding = PaddingValues(),
+                                    onArtists = { opened += "artists" },
+                                    onAlbums = { opened += "albums" },
                                 )
                             }
                         }

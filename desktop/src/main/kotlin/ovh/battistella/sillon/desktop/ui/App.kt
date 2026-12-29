@@ -1,5 +1,9 @@
 package ovh.battistella.sillon.desktop.ui
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -30,7 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -110,7 +113,6 @@ private fun Shell(app: AppState) {
         Column {
             Row(Modifier.weight(1f)) {
                 Sidebar(app)
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     TitleStrip()
                     UpdateBanner(app)
@@ -129,7 +131,6 @@ private fun Shell(app: AppState) {
                             if (app.playerOpen) NowPlaying(app)
                         }
                         if (app.queueOpen) {
-                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             QueuePanel(app, Modifier.width(360.dp).fillMaxHeight())
                         }
                     }
@@ -143,7 +144,7 @@ private fun Shell(app: AppState) {
 @Composable
 private fun Sidebar(app: AppState) {
     val strings = LocalStrings.current
-    Column(Modifier.width(232.dp).fillMaxHeight().background(MaterialTheme.colorScheme.background).padding(12.dp)) {
+    Column(Modifier.width(232.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp)) {
         DragArea(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SillonMark(Modifier.size(36.dp), groove = MaterialTheme.colorScheme.onSurface)
@@ -154,6 +155,7 @@ private fun Sidebar(app: AppState) {
         Spacer(Modifier.height(8.dp))
         NavItem(app, Screen.Listen, Icons.Filled.Headphones, strings.listen)
         NavItem(app, Screen.Search, Icons.Filled.Search, strings.search)
+        NavLabel(strings.library)
         NavItem(app, Screen.Artists, Icons.Filled.Person, strings.artists)
         NavItem(app, Screen.Albums, Icons.Filled.Album, strings.albums)
         NavItem(app, Screen.Playlists, Icons.AutoMirrored.Filled.QueueMusic, strings.playlists)
@@ -167,20 +169,30 @@ private fun Sidebar(app: AppState) {
 }
 
 @Composable
+private fun NavLabel(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = 12.dp, top = 20.dp, bottom = 6.dp).semantics { heading() },
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 private fun NavItem(app: AppState, screen: Screen, icon: ImageVector, label: String) {
     val selected = app.root == screen
     Row(
         Modifier.fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .clickable { app.reset(screen) }
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab) { app.reset(screen) }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(icon, null, Modifier.size(22.dp), tint = tint)
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Icon(icon, null, Modifier.size(22.dp), tint = if (selected) MaterialTheme.colorScheme.primary else quiet)
         Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.titleSmall, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.titleSmall, color = if (selected) MaterialTheme.colorScheme.onSurface else quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

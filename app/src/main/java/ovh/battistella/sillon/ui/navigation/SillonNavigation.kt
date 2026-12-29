@@ -1,5 +1,8 @@
 package ovh.battistella.sillon.ui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -106,13 +109,18 @@ internal val CurrentTabSaver: Saver<MutableState<String>, String> = Saver(
 
 @Composable
 internal fun SillonNavigationBar(currentTab: String, onTab: (String) -> Unit) {
-    NavigationBar {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
         tabs.forEach { tab ->
             NavigationBarItem(
                 selected = tab.route == currentTab,
                 onClick = { onTab(tab.route) },
                 icon = { Icon(tab.icon, contentDescription = null) },
                 label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
             )
         }
     }
@@ -150,7 +158,7 @@ private fun LibraryNavHost() {
     Scaffold(
         bottomBar = {
             if (!onPlayerScreen) {
-                Column {
+                Column(Modifier.background(MaterialTheme.colorScheme.background)) {
                     AnimatedVisibility(
                         visible = resumed != null,
                         enter = slideInVertically { it },
@@ -175,6 +183,7 @@ private fun LibraryNavHost() {
                             onOpen = { navController.navigate(Routes.PLAYER) { launchSingleTop = true } },
                             onPlayPause = playerViewModel::playPause,
                             onNext = playerViewModel::next,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
                     SillonNavigationBar(currentTab) { route ->
@@ -211,8 +220,8 @@ private fun LibraryNavHost() {
                     composable(Routes.LISTEN) {
                         ListenScreen(onFiveStarsList = { navController.navigate(Routes.FIVE_STARS) }, contentPadding = bottom)
                     }
-                    composable(Routes.ARTISTS) { ArtistsScreen(onArtist = openArtist, contentPadding = bottom) }
-                    composable(Routes.ALBUMS) { AlbumsScreen(onAlbum = openAlbum, contentPadding = bottom) }
+                    composable(Routes.ARTISTS) { ArtistsScreen(onArtist = openArtist, onBack = back, contentPadding = bottom) }
+                    composable(Routes.ALBUMS) { AlbumsScreen(onAlbum = openAlbum, onBack = back, contentPadding = bottom) }
                     composable(Routes.PLAYLISTS) {
                         PlaylistsScreen(
                             onPlaylist = { navController.navigate(Routes.playlist(it)) },
@@ -225,6 +234,8 @@ private fun LibraryNavHost() {
                             onAlbum = openAlbum,
                             onDownloadedAlbum = { navController.navigate(Routes.downloadedAlbum(it)) },
                             contentPadding = bottom,
+                            onArtists = { navController.navigate(Routes.ARTISTS) { launchSingleTop = true } },
+                            onAlbums = { navController.navigate(Routes.ALBUMS) { launchSingleTop = true } },
                             onGenre = { navController.navigate(Routes.genre(it)) },
                             onAllGenres = { navController.navigate(Routes.GENRES) { launchSingleTop = true } },
                         )

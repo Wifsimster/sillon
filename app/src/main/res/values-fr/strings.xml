@@ -111,10 +111,11 @@
     <string name="track_popularity">Popularité %1$d sur %2$d</string>
     <string name="track_rating">Noté %1$.1f étoiles</string>
     <string name="settings">Réglages</string>
+    <string name="settings_playback">Lecture</string>
     <string name="settings_quality_wifi">Qualité en Wi-Fi</string>
     <string name="settings_quality_mobile">Qualité en données mobiles</string>
     <string name="settings_quality_original">Originale</string>
-    <string name="settings_quality_original_hint">Le fichier tel qu\'il est sur le serveur (FLAC, MP3…)</string>
+    <string name="settings_quality_original_hint">« Originale » lit le fichier tel qu\'il est sur le serveur (FLAC, MP3…).</string>
     <string name="settings_quality_kbps">%1$d kbit/s (AAC)</string>
     <string name="signin_choose_title">Connecte ta musique</string>
     <string name="signin_choose_body">Sillon lit la bibliothèque musicale de ton propre serveur. Lequel utilises-tu ?</string>
@@ -144,7 +145,7 @@
     <string name="radios">Radios</string>
     <string name="radio_library">Radio de la bibliothèque</string>
     <string name="artist_radio">Radio de l\'artiste</string>
-    <string name="track_radio">Radio de ce titre : la suite sonne comme lui</string>
+    <string name="track_radio">Radio à partir de ce titre</string>
     <string name="queue_open">File d\'attente</string>
     <string name="queue_title">File d\'attente</string>
     <string name="queue_now_playing">En cours</string>

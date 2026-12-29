@@ -1,5 +1,6 @@
 package ovh.battistella.sillon.ui.screens.library
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,7 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,24 +41,26 @@ import ovh.battistella.sillon.ui.components.Wear
 @Composable
 fun ArtistsScreen(
     onArtist: (String) -> Unit,
+    onBack: () -> Unit,
     contentPadding: PaddingValues,
     viewModel: ArtistsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SectionGridScreen(stringResource(R.string.library_artists), state, viewModel::load, onArtist, round = true, contentPadding)
+    SectionGridScreen(stringResource(R.string.library_artists), state, viewModel::load, onArtist, onBack, round = true, contentPadding)
 }
 
 /** All albums. Out of the bottom bar, still an ordinary destination. */
 @Composable
 fun AlbumsScreen(
     onAlbum: (String) -> Unit,
+    onBack: () -> Unit,
     contentPadding: PaddingValues,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val wear by viewModel.wear.collectAsStateWithLifecycle()
     SectionGridScreen(
-        stringResource(R.string.library_albums), state, viewModel::load, onAlbum, round = false, contentPadding,
+        stringResource(R.string.library_albums), state, viewModel::load, onAlbum, onBack, round = false, contentPadding,
         wear = { Wear.of(wear, it) },
     )
 }
@@ -65,6 +72,7 @@ private fun SectionGridScreen(
     state: Load<SectionGridUi>,
     onRetry: () -> Unit,
     onClick: (String) -> Unit,
+    onBack: () -> Unit,
     round: Boolean,
     contentPadding: PaddingValues,
     header: (@Composable () -> Unit)? = null,
@@ -74,6 +82,11 @@ private fun SectionGridScreen(
         topBar = {
             TopAppBar(
                 title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                    }
+                },
                 actions = { LibraryMenu() },
             )
         },
@@ -111,14 +124,16 @@ fun TileGrid(
         columns = GridCells.Adaptive(minSize = 140.dp),
         modifier = modifier,
         contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+            start = 8.dp,
+            end = 8.dp,
             top = 8.dp,
             bottom = contentPadding.calculateBottomPadding() + 16.dp,
         ),
     ) {
         if (header != null) {
-            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Box(Modifier.padding(horizontal = 8.dp)) { header() }
+            }
         }
         items(tiles, key = { it.key }) { tile ->
             Column(

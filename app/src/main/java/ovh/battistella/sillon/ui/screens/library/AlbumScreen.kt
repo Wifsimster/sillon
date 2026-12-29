@@ -1,5 +1,6 @@
 package ovh.battistella.sillon.ui.screens.library
 
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -384,7 +385,13 @@ private fun ListenBySideChip(selected: Boolean, onChange: (Boolean) -> Unit) {
         selected = selected,
         onClick = { onChange(!selected) },
         label = { Text(stringResource(R.string.settings_sides)) },
-        leadingIcon = { Icon(Icons.Rounded.Album, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
+        leadingIcon = {
+            Icon(
+                if (selected) Icons.Rounded.Check else Icons.Rounded.Album,
+                contentDescription = null,
+                Modifier.size(FilterChipDefaults.IconSize),
+            )
+        },
     )
 }
 

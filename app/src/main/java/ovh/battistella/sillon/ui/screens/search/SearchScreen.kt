@@ -50,6 +50,8 @@ fun SearchScreen(
     onAlbum: (String) -> Unit,
     onDownloadedAlbum: (String) -> Unit,
     contentPadding: PaddingValues,
+    onArtists: () -> Unit,
+    onAlbums: () -> Unit,
     onGenre: (String) -> Unit = {},
     onAllGenres: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel(),
@@ -86,6 +88,8 @@ fun SearchScreen(
                 onAlbum = if (home.online) onAlbum else onDownloadedAlbum,
                 onPlayAlbum = viewModel::playAlbum,
                 contentPadding = contentPadding,
+                onArtists = onArtists,
+                onAlbums = onAlbums,
                 onGenre = onGenre,
                 onAllGenres = onAllGenres,
             )

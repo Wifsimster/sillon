@@ -1,5 +1,8 @@
 package ovh.battistella.sillon.desktop.ui.player
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -34,7 +37,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -108,6 +110,7 @@ private fun Byline(app: AppState, track: PlayableTrack, artistKey: String?) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NowPlaying(app: AppState) {
     val strings = LocalStrings.current
@@ -230,38 +233,43 @@ fun NowPlaying(app: AppState) {
                         WaveformSeekBar(playback, state, waveform, Modifier.widthIn(max = 520.dp))
                     }
                     Spacer(Modifier.height(24.dp))
-                    OutlinedButton(
-                        onClick = {
-                            startingRadio = true
-                            scope.launch {
-                                val draw: suspend () -> List<PlayableTrack> = { repository.playable(repository.trackRadioTracks(track.ratingKey)) }
-                                runCatching { draw() }.onSuccess { playback.replaceUpcoming(it, more = draw) }
-                                startingRadio = false
-                            }
-                        },
-                        enabled = !startingRadio,
-                    ) {
-                        if (startingRadio) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Filled.Radio, null, Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(strings.trackRadio, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    val artist = HiddenArtists.primary(track.artist)
-                    if (artist != null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                        val quiet = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(
                             onClick = {
+                                startingRadio = true
                                 scope.launch {
-                                    app.graph.settings.setArtistHidden(artist, true)
-                                    playback.dropUpcoming { HiddenArtists.credits(it.artist, setOf(artist)) }
+                                    val draw: suspend () -> List<PlayableTrack> = { repository.playable(repository.trackRadioTracks(track.ratingKey)) }
+                                    runCatching { draw() }.onSuccess { playback.replaceUpcoming(it, more = draw) }
+                                    startingRadio = false
                                 }
                             },
+                            enabled = !startingRadio,
+                            colors = quiet,
                         ) {
-                            Icon(Icons.Filled.VisibilityOff, null, Modifier.size(18.dp))
+                            if (startingRadio) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Filled.Radio, null, Modifier.size(18.dp))
+                            }
                             Spacer(Modifier.width(8.dp))
-                            Text(strings.playerHideArtist(artist), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(strings.trackRadio, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        val artist = HiddenArtists.primary(track.artist)
+                        if (artist != null) {
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        app.graph.settings.setArtistHidden(artist, true)
+                                        playback.dropUpcoming { HiddenArtists.credits(it.artist, setOf(artist)) }
+                                    }
+                                },
+                                colors = quiet,
+                            ) {
+                                Icon(Icons.Filled.VisibilityOff, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(strings.playerHideArtist(artist), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }

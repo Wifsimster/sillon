@@ -1,5 +1,15 @@
 package ovh.battistella.sillon.ui.screens.player
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import ovh.battistella.sillon.playback.SideEnd
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.vector.ImageVector
+import ovh.battistella.sillon.ui.components.SlimSlider
 import android.graphics.drawable.BitmapDrawable
 import android.widget.Toast
 import androidx.compose.animation.Crossfade
@@ -45,7 +55,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -169,6 +178,7 @@ fun PlayerContent(
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     val surprise = mystery?.takeIf { state.currentKey == MysteryMask.HIDDEN_KEY || it.contains(state.currentKey.orEmpty()) }
     val hidden = surprise != null && !surprise.revealed
+    val cardWouldNameHiddenAlbum = hidden
     val revealing = surprise != null && surprise.revealed && !surprise.revealSeen
     val view = LocalView.current
     val revealedAnnouncement = stringResource(R.string.mystery_revealed, state.title, state.artist)
@@ -181,69 +191,31 @@ fun PlayerContent(
         label = "cover tint",
     )
     val background = MaterialTheme.colorScheme.background
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(0f to tint.copy(alpha = 0.55f), 0.75f to background))
-            .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        PlayerHeader(
-            onClose = onClose,
-            onTogether = onTogether,
-            startingRadio = startingRadio,
-            radioEnabled = state.hasMedia,
-            onRadio = controls::radioFromCurrent,
-            showRadio = !hidden,
-            // A card of a hidden surprise would give the album away.
-            onShareCard = if (state.hasMedia && !hidden) {
-                {
-                    shareSource = ShareSource(
-                        kind = ShareSource.Kind.TRACK,
-                        key = state.currentKey,
-                        title = state.title,
-                        artist = state.artist.ifBlank { null },
-                        album = state.album.ifBlank { null },
-                        artworkUri = state.artworkUri,
-                    )
-                }
-            } else {
-                null
-            },
-            onOutput = onOutput,
-            outputName = (output as? Output.OnSonos)?.group?.name ?: (output as? Output.Connecting)?.group?.name,
-            onQueue = onQueue.takeIf { state.hasMedia },
-        )
-        if (onOutput != null) OutputBanner(output, outputNotice, onOpen = onOutput, onNoticeSeen = onNoticeSeen)
-        Crossfade(sides.ended, label = "side end") { end ->
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                val coverModifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).aspectRatio(1f)
-                if (end != null) {
-                    SideEndRecord(reducedMotion, coverModifier)
-                    SideEndPanel(end, onFlip = controls::flipSide)
-                } else {
-                    when {
-                        hidden -> MysteryCover(coverModifier)
-                        revealing -> MysteryReveal(
-                            coverUri = state.artworkUri,
-                            onDone = {
-                                controls.revealSeen()
-                                view.announceForAccessibility(announcement)
-                            },
-                            modifier = coverModifier,
-                        )
-                        else -> Artwork(state.artworkUri, coverModifier, cornerRadius = 16.dp, wear = wear)
-                    }
-                    NowPlayingTitle(state, sides.current)
-                    if (rating != null && !hidden) RatingBar(rating, onRate = controls::rate, onRetry = controls::retryRating)
-                }
-            }
+    val cover: @Composable (SideEnd?, Modifier) -> Unit = { end, modifier ->
+        val square = modifier.widthIn(max = 420.dp).aspectRatio(1f)
+        when {
+            end != null -> SideEndRecord(reducedMotion, square)
+            hidden -> MysteryCover(square)
+            revealing -> MysteryReveal(
+                coverUri = state.artworkUri,
+                onDone = {
+                    controls.revealSeen()
+                    view.announceForAccessibility(announcement)
+                },
+                modifier = square,
+            )
+            else -> Artwork(state.artworkUri, square, cornerRadius = 16.dp, wear = wear)
         }
+    }
+    val words: @Composable (SideEnd?) -> Unit = { end ->
+        if (end != null) {
+            SideEndPanel(end, onFlip = controls::flipSide)
+        } else {
+            NowPlayingTitle(state, sides.current)
+            if (rating != null && !hidden) RatingBar(rating, onRate = controls::rate, onRetry = controls::retryRating)
+        }
+    }
+    val playback: @Composable () -> Unit = {
         surprise?.let {
             if (hidden) {
                 MysteryHiddenActions(onReveal = controls::reveal, offline = it.offline)
@@ -257,10 +229,9 @@ fun PlayerContent(
                 )
             }
         }
-
         val duration = state.durationMs.coerceAtLeast(1L).toFloat()
         Column {
-            Slider(
+            SlimSlider(
                 value = scrubbing ?: state.positionMs.coerceAtMost(state.durationMs).toFloat(),
                 valueRange = 0f..duration,
                 onValueChange = { scrubbing = it },
@@ -271,8 +242,9 @@ fun PlayerContent(
                 enabled = state.durationMs > 0,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(formatDuration(scrubbing?.toLong() ?: state.positionMs), style = MaterialTheme.typography.bodySmall)
-                Text(formatDuration(state.durationMs), style = MaterialTheme.typography.bodySmall)
+                val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                Text(formatDuration(scrubbing?.toLong() ?: state.positionMs), style = MaterialTheme.typography.bodySmall, color = quiet)
+                Text(formatDuration(state.durationMs), style = MaterialTheme.typography.bodySmall, color = quiet)
             }
         }
 
@@ -300,12 +272,83 @@ fun PlayerContent(
                 Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(36.dp))
             }
             IconButton(onClick = controls::cycleRepeat) {
-                val (icon, tint) = when (state.repeatMode) {
-                    Player.REPEAT_MODE_ONE -> Icons.Rounded.RepeatOne to active
-                    Player.REPEAT_MODE_ALL -> Icons.Rounded.Repeat to active
-                    else -> Icons.Rounded.Repeat to inactive
+                when (state.repeatMode) {
+                    Player.REPEAT_MODE_ONE -> Icon(Icons.Rounded.RepeatOne, stringResource(R.string.auto_repeat_one), tint = active)
+                    Player.REPEAT_MODE_ALL -> Icon(Icons.Rounded.Repeat, stringResource(R.string.auto_repeat_all), tint = active)
+                    else -> Icon(Icons.Rounded.Repeat, stringResource(R.string.auto_repeat_off), tint = inactive)
                 }
-                Icon(icon, contentDescription = null, tint = tint)
+            }
+        }
+    }
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(0f to tint.copy(alpha = 0.55f), 0.75f to background))
+            .safeDrawingPadding(),
+    ) {
+        val sideBySide = maxWidth > maxHeight && maxWidth >= 600.dp
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            PlayerHeader(
+                onClose = onClose,
+                onTogether = onTogether,
+                startingRadio = startingRadio,
+                radioEnabled = state.hasMedia,
+                onRadio = controls::radioFromCurrent,
+                showRadio = !hidden,
+                onShareCard = if (state.hasMedia && !cardWouldNameHiddenAlbum) {
+                    {
+                        shareSource = ShareSource(
+                            kind = ShareSource.Kind.TRACK,
+                            key = state.currentKey,
+                            title = state.title,
+                            artist = state.artist.ifBlank { null },
+                            album = state.album.ifBlank { null },
+                            artworkUri = state.artworkUri,
+                        )
+                    }
+                } else {
+                    null
+                },
+                onOutput = onOutput,
+                outputName = (output as? Output.OnSonos)?.group?.name ?: (output as? Output.Connecting)?.group?.name,
+                onQueue = onQueue.takeIf { state.hasMedia },
+            )
+            if (onOutput != null) OutputBanner(output, outputNotice, onOpen = onOutput, onNoticeSeen = onNoticeSeen)
+            if (sideBySide) {
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Crossfade(sides.ended, Modifier.weight(1f), label = "side end") { end ->
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { cover(end, Modifier) }
+                    }
+                    Column(
+                        Modifier.weight(1.2f).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        words(sides.ended)
+                        playback()
+                    }
+                }
+            } else {
+                Crossfade(sides.ended, Modifier.weight(1f), label = "side end") { end ->
+                    Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    ) {
+                        cover(end, Modifier.weight(1f, fill = false))
+                        words(end)
+                    }
+                }
+                playback()
             }
         }
     }
@@ -383,16 +426,6 @@ fun PlayerHeader(
             Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.action_back))
         }
         Spacer(Modifier.weight(1f))
-        if (onQueue != null) {
-            IconButton(onClick = onQueue) {
-                Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.queue_open))
-            }
-        }
-        if (onShareCard != null) {
-            IconButton(onClick = onShareCard) {
-                Icon(Icons.Rounded.Share, stringResource(R.string.share_card))
-            }
-        }
         if (onOutput != null) {
             IconButton(onClick = onOutput) {
                 Icon(
@@ -402,20 +435,54 @@ fun PlayerHeader(
                 )
             }
         }
-        // Listen together plays on each phone, not on a speaker.
-        if (onTogether != null) {
-            IconButton(onClick = onTogether, enabled = outputName == null) {
-                Icon(
-                    Icons.Rounded.Groups,
-                    stringResource(if (outputName == null) R.string.together_open else R.string.together_not_on_sonos),
-                )
+        if (onQueue != null) {
+            IconButton(onClick = onQueue) {
+                Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.queue_open))
             }
         }
-        when {
-            !showRadio -> Unit
-            startingRadio -> CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-            else -> IconButton(onClick = onRadio, enabled = radioEnabled) {
-                Icon(Icons.Rounded.Radio, stringResource(R.string.track_radio))
+        if (startingRadio) {
+            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+        } else if (showRadio || onShareCard != null || onTogether != null) {
+            PlayerMenu(
+                onRadio = onRadio.takeIf { showRadio },
+                radioEnabled = radioEnabled,
+                onShareCard = onShareCard,
+                onTogether = onTogether,
+                onSonos = outputName != null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerMenu(
+    onRadio: (() -> Unit)?,
+    radioEnabled: Boolean,
+    onShareCard: (() -> Unit)?,
+    onTogether: (() -> Unit)?,
+    onSonos: Boolean,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val entry: @Composable (Int, ImageVector, Boolean, () -> Unit) -> Unit = { label, icon, enabled, action ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { Icon(icon, contentDescription = null) },
+                    enabled = enabled,
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
+            if (onRadio != null) entry(R.string.track_radio, Icons.Rounded.Radio, radioEnabled, onRadio)
+            if (onShareCard != null) entry(R.string.share_card, Icons.Rounded.Share, true, onShareCard)
+            if (onTogether != null) {
+                entry(if (onSonos) R.string.together_not_on_sonos else R.string.together_open, Icons.Rounded.Groups, !onSonos, onTogether)
             }
         }
     }

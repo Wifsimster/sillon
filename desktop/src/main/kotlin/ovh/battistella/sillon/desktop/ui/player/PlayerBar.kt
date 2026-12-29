@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +68,6 @@ fun PlayerBar(app: AppState) {
     val state by playback.state.collectAsState()
     val track = state.current
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(enabled = track != null) { app.playerOpen = !app.playerOpen }.padding(4.dp),
@@ -235,6 +233,12 @@ fun SlimSlider(
                 sliderState = sliderState,
                 modifier = Modifier.height(4.dp),
                 enabled = enabled,
+                colors = SliderDefaults.colors(
+                    activeTrackColor = color,
+                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+                    disabledActiveTrackColor = color,
+                    disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                ),
                 drawStopIndicator = null,
                 thumbTrackGapSize = 0.dp,
                 trackInsideCornerSize = 0.dp,

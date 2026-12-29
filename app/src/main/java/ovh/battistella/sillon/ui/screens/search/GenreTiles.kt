@@ -1,5 +1,6 @@
 package ovh.battistella.sillon.ui.screens.search
 
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ovh.battistella.sillon.R
@@ -35,7 +35,6 @@ import ovh.battistella.sillon.data.genres.Genre
 import ovh.battistella.sillon.data.genres.Genres
 import ovh.battistella.sillon.ui.components.SillonMark
 import ovh.battistella.sillon.ui.theme.Brand
-import ovh.battistella.sillon.ui.theme.Fraunces
 
 /** A genre as a tile: its spelling, its album count and a colour drawn from its name. */
 data class GenreTileUi(
@@ -73,7 +72,7 @@ fun GenreTile(genre: GenreTileUi, onGenre: (String) -> Unit, modifier: Modifier 
         modifier
             .heightIn(min = 76.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(genre.color))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClickLabel = openLabel) { onGenre(genre.key) }
             .clearAndSetSemantics {
                 contentDescription = description
@@ -84,21 +83,21 @@ fun GenreTile(genre: GenreTileUi, onGenre: (String) -> Unit, modifier: Modifier 
         // The groove, as on the sleeve: decorative, half outside the tile.
         SillonMark(
             modifier = Modifier.align(Alignment.BottomEnd).offset(x = 18.dp, y = 18.dp).size(64.dp),
-            groove = Brand.Sleeve.copy(alpha = 0.16f),
-            label = Brand.Label.copy(alpha = 0.55f),
+            groove = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+            label = lerp(Color(genre.color), Brand.Sleeve, 0.3f),
         )
         Column(Modifier.padding(start = 14.dp, end = 40.dp, top = 12.dp, bottom = 12.dp)) {
             Text(
                 genre.label,
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = Fraunces, fontWeight = FontWeight.SemiBold),
-                color = Brand.Sleeve,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 count,
                 style = MaterialTheme.typography.bodySmall,
-                color = Brand.Sleeve.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 modifier = Modifier.fillMaxWidth(),
             )
