@@ -1,11 +1,5 @@
 package ovh.battistella.sillon.desktop.ui.screens
 
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.graphics.lerp
-import ovh.battistella.sillon.desktop.ui.components.SillonMark
-import ovh.battistella.sillon.desktop.ui.theme.Brand
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,10 +17,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,8 +25,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -60,10 +51,16 @@ import ovh.battistella.sillon.desktop.ui.StackEntry
 import ovh.battistella.sillon.desktop.ui.components.Load
 import ovh.battistella.sillon.desktop.ui.components.LoadContent
 import ovh.battistella.sillon.desktop.ui.components.Message
+import ovh.battistella.sillon.desktop.ui.components.SillonMark
 import ovh.battistella.sillon.desktop.ui.components.Tile
 import ovh.battistella.sillon.desktop.ui.components.TileGrid
 import ovh.battistella.sillon.desktop.ui.components.TileUi
 import ovh.battistella.sillon.desktop.ui.components.toFailed
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.Card
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
+import ovh.battistella.sillon.ui.theme.Brand
 
 class GenreLibrary(private val repository: PlexRepository) {
     private val lock = Mutex()
@@ -194,14 +191,10 @@ fun GenresScreen(app: AppState, entry: StackEntry) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 items(genres, key = { it.key }) { genre ->
-                    Box(
-                        Modifier.fillMaxWidth().height(96.dp).clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable { app.open(Screen.Genre(genre.key)) },
-                    ) {
+                    Card(Modifier.fillMaxWidth(), onClick = { app.open(Screen.Genre(genre.key)) }) { Box(Modifier.fillMaxWidth().height(84.dp)) {
                         SillonMark(
                             Modifier.align(Alignment.BottomEnd).offset(x = 14.dp, y = 14.dp).size(72.dp),
-                            groove = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            groove = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
                             label = lerp(Color(Genres.colorOf(genre.key)), Brand.Sleeve, 0.3f),
                         )
                         Column(Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 64.dp)) {
@@ -212,7 +205,7 @@ fun GenresScreen(app: AppState, entry: StackEntry) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
+                    } }
                 }
             }
         }
@@ -238,9 +231,9 @@ fun GenreScreen(app: AppState, entry: StackEntry, key: String) {
                 Text(strings.albumCount(ui.albums.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = model::shuffle, enabled = !starting) {
                     if (starting) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                        Spinner(Modifier.size(16.dp))
                     } else {
-                        Icon(Icons.Filled.Shuffle, null, Modifier.size(18.dp))
+                        Icon(Lucide.Shuffle, null, Modifier.size(16.dp))
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(strings.genreShuffle)

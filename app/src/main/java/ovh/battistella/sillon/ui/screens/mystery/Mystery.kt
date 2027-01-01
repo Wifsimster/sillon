@@ -1,8 +1,5 @@
 package ovh.battistella.sillon.ui.screens.mystery
 
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChipDefaults
 import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -20,20 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Casino
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +45,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.playback.mystery.KeepResult
 import ovh.battistella.sillon.playback.mystery.MysteryLauncher
@@ -67,9 +53,15 @@ import ovh.battistella.sillon.playback.mystery.MysteryProblem
 import ovh.battistella.sillon.playback.mystery.SleeveColors
 import ovh.battistella.sillon.ui.components.Artwork
 import ovh.battistella.sillon.ui.components.SillonMark
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.Card
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
+import ovh.battistella.sillon.ui.kit.Toggle
 import ovh.battistella.sillon.ui.theme.Brand
 import ovh.battistella.sillon.ui.theme.Fraunces
-import javax.inject.Inject
 
 @HiltViewModel
 class MysteryViewModel @Inject constructor(
@@ -139,7 +131,7 @@ fun MysteryCover(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.mystery_album)
     KraftSleeve(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .semantics { contentDescription = description },
     )
 }
@@ -156,8 +148,8 @@ fun MysteryReveal(coverUri: String?, onDone: () -> Unit, modifier: Modifier = Mo
         val width = constraints.maxWidth.toFloat()
         val p = progress.value
         if (reduced) {
-            Artwork(coverUri, Modifier.fillMaxSize(), cornerRadius = 16.dp)
-            KraftSleeve(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - p }.clip(RoundedCornerShape(16.dp)))
+            Artwork(coverUri, Modifier.fillMaxSize(), cornerRadius = 12.dp)
+            KraftSleeve(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - p }.clip(RoundedCornerShape(12.dp)))
         } else {
             val slide = (p / SLIDE_END).coerceIn(0f, 1f)
             val swap = ((p - SLIDE_END) / (1f - SLIDE_END)).coerceIn(0f, 1f)
@@ -174,7 +166,7 @@ fun MysteryReveal(coverUri: String?, onDone: () -> Unit, modifier: Modifier = Mo
                 Modifier.fillMaxSize().graphicsLayer {
                     translationX = -slide * width * 0.16f
                     alpha = 1f - swap
-                }.clip(RoundedCornerShape(16.dp)),
+                }.clip(RoundedCornerShape(12.dp)),
             )
             Artwork(
                 coverUri,
@@ -183,7 +175,7 @@ fun MysteryReveal(coverUri: String?, onDone: () -> Unit, modifier: Modifier = Mo
                     scaleX = 0.9f + 0.1f * swap
                     scaleY = 0.9f + 0.1f * swap
                 },
-                cornerRadius = 16.dp,
+                cornerRadius = 12.dp,
             )
         }
     }
@@ -192,9 +184,9 @@ fun MysteryReveal(coverUri: String?, onDone: () -> Unit, modifier: Modifier = Mo
 @Composable
 fun MysteryHiddenActions(onReveal: () -> Unit, offline: Boolean) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FilledTonalButton(onClick = onReveal) {
-            Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Text(stringResource(R.string.mystery_reveal), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+        Button(onClick = onReveal, variant = ButtonVariant.SECONDARY) {
+            Icon(Lucide.Eye, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(stringResource(R.string.mystery_reveal), modifier = Modifier.padding(start = 8.dp))
         }
         Text(
             stringResource(if (offline) R.string.mystery_reveal_hint_offline else R.string.mystery_reveal_hint),
@@ -215,21 +207,21 @@ fun MysteryRevealedActions(
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onKeep, enabled = !keeping && keep != KeepResult.KEPT && keep != KeepResult.ALREADY_KEPT) {
+            Button(onClick = onKeep, enabled = !keeping && keep != KeepResult.KEPT && keep != KeepResult.ALREADY_KEPT, variant = ButtonVariant.OUTLINE) {
                 if (keeping) {
-                    CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+                    Spinner(Modifier.size(16.dp))
                 } else {
-                    Icon(Icons.Rounded.LibraryAdd, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Icon(Lucide.ListPlus, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
-                Text(stringResource(R.string.mystery_keep), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.mystery_keep), modifier = Modifier.padding(start = 8.dp))
             }
-            FilledTonalButton(onClick = onAnother, enabled = !starting) {
+            Button(onClick = onAnother, enabled = !starting, variant = ButtonVariant.SECONDARY) {
                 if (starting) {
-                    CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+                    Spinner(Modifier.size(16.dp))
                 } else {
-                    Icon(Icons.Rounded.Casino, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Icon(Lucide.Dices, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
-                Text(stringResource(R.string.mystery_another), modifier = Modifier.padding(start = ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.mystery_another), modifier = Modifier.padding(start = 8.dp))
             }
         }
         keep?.let {
@@ -248,44 +240,26 @@ fun MysteryCard(viewModel: MysteryViewModel = hiltViewModel(), enabled: Boolean 
     val starting by viewModel.starting.collectAsStateWithLifecycle()
     val problem by viewModel.problem.collectAsStateWithLifecycle()
     val anyAlbum by viewModel.anyAlbum.collectAsStateWithLifecycle()
-    Card(
-        onClick = viewModel::start,
-        enabled = enabled && !starting,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    Card(Modifier.fillMaxWidth(), onClick = viewModel::start, enabled = enabled && !starting) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             KraftSleeve(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).clearAndSetSemantics { })
             Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(stringResource(R.string.mystery_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.mystery_title), style = MaterialTheme.typography.titleSmall)
                 Text(
                     stringResource(if (anyAlbum) R.string.mystery_hint_any else R.string.mystery_hint_rare),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                FilterChip(
-                    selected = anyAlbum,
-                    onClick = { viewModel.setAnyAlbum(!anyAlbum) },
-                    label = { Text(stringResource(R.string.mystery_any_album)) },
-                    leadingIcon = if (anyAlbum) {
-                        { Icon(Icons.Rounded.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else {
-                        null
-                    },
-                )
+                Toggle(anyAlbum, viewModel::setAnyAlbum, stringResource(R.string.mystery_any_album))
                 problem?.let {
                     Text(stringResource(it.message()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
-            FilledTonalIconButton(onClick = viewModel::start, enabled = enabled && !starting, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = viewModel::start, enabled = enabled && !starting, modifier = Modifier.size(48.dp), variant = ButtonVariant.SECONDARY) {
                 if (starting) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spinner(Modifier.size(20.dp))
                 } else {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.mystery_start))
+                    Icon(Lucide.Play, contentDescription = stringResource(R.string.mystery_start))
                 }
             }
         }

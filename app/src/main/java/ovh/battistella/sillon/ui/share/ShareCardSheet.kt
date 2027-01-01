@@ -18,20 +18,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -53,6 +43,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import ovh.battistella.sillon.R
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.Checkbox
+import ovh.battistella.sillon.ui.kit.Input
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
+import ovh.battistella.sillon.ui.kit.Switch
+import ovh.battistella.sillon.ui.kit.Tabs
 
 /** "Share a card": pick a format and a style, add a few words, and hand the image to Android's share sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,6 +69,8 @@ fun ShareCardSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         ShareCardContent(
             ui = ui,
@@ -140,47 +139,23 @@ fun ShareCardContent(
                 if (preview != null) {
                     Image(preview.asImageBitmap(), contentDescription = null, modifier = Modifier.matchParentSize())
                 } else {
-                    CircularProgressIndicator(Modifier.size(32.dp))
+                    Spinner(Modifier.size(32.dp))
                 }
             }
         }
 
         Text(stringResource(R.string.share_card_format), style = MaterialTheme.typography.labelLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            CardFormat.entries.forEachIndexed { i, format ->
-                SegmentedButton(
-                    selected = ui.format == format,
-                    onClick = { onFormat(format) },
-                    shape = SegmentedButtonDefaults.itemShape(i, CardFormat.entries.size),
-                ) { Text(stringResource(formatName(format))) }
-            }
-        }
+        Tabs(CardFormat.entries, ui.format, { stringResource(formatName(it)) }, onFormat)
 
         Text(stringResource(R.string.share_card_style), style = MaterialTheme.typography.labelLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            CardTemplate.entries.forEachIndexed { i, template ->
-                SegmentedButton(
-                    selected = ui.template == template,
-                    onClick = { onTemplate(template) },
-                    shape = SegmentedButtonDefaults.itemShape(i, CardTemplate.entries.size),
-                ) { Text(stringResource(templateName(template))) }
-            }
-        }
+        Tabs(CardTemplate.entries, ui.template, { stringResource(templateName(it)) }, onTemplate)
 
-        OutlinedTextField(
+        Input(
             value = ui.note,
             onValueChange = onNote,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.share_card_note)) },
-            supportingText = {
-                Text(
-                    stringResource(
-                        R.string.share_card_note_count,
-                        ui.note.codePointCount(0, ui.note.length),
-                        CardRules.NOTE_MAX,
-                    ),
-                )
-            },
+            label = stringResource(R.string.share_card_note),
+            hint = stringResource(R.string.share_card_note_count, ui.note.codePointCount(0, ui.note.length), CardRules.NOTE_MAX),
             maxLines = 4,
         )
 
@@ -222,7 +197,7 @@ fun ShareCardContent(
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = chosen, onCheckedChange = null, enabled = enabled)
+                        Checkbox(checked = chosen, enabled = enabled)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             line,
@@ -245,9 +220,9 @@ fun ShareCardContent(
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (ui.exporting) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spinner(Modifier.size(16.dp))
             } else {
-                Icon(Icons.Rounded.Share, contentDescription = null)
+                Icon(Lucide.Share2, contentDescription = null)
             }
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.share_card_send))

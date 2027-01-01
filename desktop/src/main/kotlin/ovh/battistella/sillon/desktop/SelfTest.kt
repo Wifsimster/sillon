@@ -2,8 +2,6 @@ package ovh.battistella.sillon.desktop
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -12,6 +10,13 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.nio.file.Files
+import javax.sound.sampled.AudioFileFormat
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioInputStream
+import javax.sound.sampled.AudioSystem
 import kotlinx.coroutines.runBlocking
 import ovh.battistella.sillon.data.plex.PlexJson
 import ovh.battistella.sillon.data.plex.PlexResponse
@@ -26,13 +31,7 @@ import ovh.battistella.sillon.desktop.update.Changelog
 import ovh.battistella.sillon.desktop.update.UpdateInstaller
 import ovh.battistella.sillon.playback.PlayableTrack
 import ovh.battistella.sillon.playback.StreamUrls
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.nio.file.Files
-import javax.sound.sampled.AudioFileFormat
-import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioInputStream
-import javax.sound.sampled.AudioSystem
+import ovh.battistella.sillon.ui.kit.Lucide
 
 object SelfTest {
     fun run(report: File?): Int {
@@ -92,7 +91,7 @@ object SelfTest {
                             SillonMark(Modifier.size(64.dp), groove = MaterialTheme.colorScheme.onSurface)
                             Text("Sillon", style = MaterialTheme.typography.headlineMedium)
                             Text("Écouter", style = MaterialTheme.typography.bodyLarge)
-                            Icon(Icons.Filled.PlayArrow, null)
+                            Icon(Lucide.Play, null)
                         }
                     }
                 }

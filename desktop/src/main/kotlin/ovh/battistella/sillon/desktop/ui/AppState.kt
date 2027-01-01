@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.plus
 import ovh.battistella.sillon.desktop.AppGraph
+import ovh.battistella.sillon.desktop.update.UpdateState
 
 sealed interface Screen {
     data object Listen : Screen
@@ -49,6 +50,23 @@ class AppState(val graph: AppGraph) {
     var queueOpen by mutableStateOf(false)
     var typing by mutableStateOf(false)
     var exit: () -> Unit = {}
+
+    var restarting by mutableStateOf<String?>(null)
+        private set
+    var restartFailed by mutableStateOf(false)
+        private set
+
+    fun restartToUpdate() {
+        val ready = graph.updater.state.value as? UpdateState.Ready ?: return
+        restartFailed = false
+        restarting = ready.release.version
+    }
+
+    fun restartNotStarted() {
+        restarting = null
+        restartFailed = true
+    }
+
     private var nextId = 0
 
     val current: StackEntry? get() = stack.lastOrNull()
@@ -99,7 +117,7 @@ fun handleShortcut(event: KeyEvent, app: AppState): Boolean {
         event.key == Key.Escape -> app.back()
         command && event.key == Key.DirectionRight -> true.also { playback.next() }
         command && event.key == Key.DirectionLeft -> true.also { playback.previous() }
-        command && event.key == Key.F -> true.also { if (app.stack.isNotEmpty()) app.reset(Screen.Search) }
+        command && (event.key == Key.F || event.key == Key.K) -> true.also { if (app.stack.isNotEmpty()) app.reset(Screen.Search) }
         event.key == Key.Spacebar && !app.typing && app.stack.isNotEmpty() -> true.also { playback.playPause() }
         else -> false
     }

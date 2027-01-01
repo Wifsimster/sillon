@@ -4,14 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +21,10 @@ import ovh.battistella.sillon.R
 import ovh.battistella.sillon.data.rating.JellyfinStars
 import ovh.battistella.sillon.data.rating.RatingSend
 import ovh.battistella.sillon.data.rating.Stars
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
 
 /** The rating of the track playing, as the player shows it. */
 data class RatingUi(
@@ -64,7 +63,7 @@ fun RatingBar(rating: RatingUi, onRate: (Int?) -> Unit, onRetry: () -> Unit, mod
                     modifier = Modifier.semantics { contentDescription = if (current) clear else action },
                 ) {
                     Icon(
-                        if (filled) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        if (filled) Lucide.StarFilled else Lucide.Star,
                         contentDescription = null,
                         tint = tint,
                         modifier = Modifier.size(30.dp),
@@ -74,7 +73,7 @@ fun RatingBar(rating: RatingUi, onRate: (Int?) -> Unit, onRetry: () -> Unit, mod
         }
         when (rating.send) {
             RatingSend.WAITING_FOR_NETWORK -> Note(stringResource(R.string.rating_waiting))
-            RatingSend.FAILED -> TextButton(onClick = onRetry) {
+            RatingSend.FAILED -> Button(onClick = onRetry, variant = ButtonVariant.GHOST) {
                 Text(
                     stringResource(R.string.rating_failed),
                     style = MaterialTheme.typography.bodySmall,

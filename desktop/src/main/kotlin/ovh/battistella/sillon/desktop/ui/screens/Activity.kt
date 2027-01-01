@@ -13,10 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +35,8 @@ import ovh.battistella.sillon.desktop.ui.AppState
 import ovh.battistella.sillon.desktop.ui.StackEntry
 import ovh.battistella.sillon.desktop.ui.components.Cover
 import ovh.battistella.sillon.desktop.ui.components.Message
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Progress
 
 class ActivityModel(graph: AppGraph, scope: CoroutineScope) {
     val state = graph.activity.watch().stateIn(scope, SharingStarted.Eagerly, ActivityState.Loading)
@@ -79,7 +78,7 @@ private fun ListenRow(listen: ActiveListen) {
             Text(
                 listOf(who, listen.device).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -95,12 +94,12 @@ private fun ListenRow(listen: ActiveListen) {
                 )
             }
             if (listen.durationMs > 0) {
-                LinearProgressIndicator(progress = { listen.progress }, Modifier.fillMaxWidth().padding(top = 6.dp), drawStopIndicator = {})
+                Progress(progress = { listen.progress }, Modifier.fillMaxWidth().padding(top = 6.dp))
             }
         }
         if (listen.state == ListenState.PAUSED) {
             Spacer(Modifier.width(16.dp))
-            Icon(Icons.Filled.Pause, strings.activityPaused, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Lucide.Pause, strings.activityPaused, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

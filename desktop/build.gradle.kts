@@ -29,6 +29,7 @@ kotlin {
 
 sourceSets {
     main {
+        kotlin.srcDir(rootProject.file("ui-kit/src/main/kotlin"))
         resources.srcDir(rootProject.file("app/src/main/res"))
         resources.srcDir("icons")
         resources.srcDir(layout.buildDirectory.dir("generated/sillon/resources"))
@@ -57,7 +58,6 @@ dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
-    implementation(compose.materialIconsExtended)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.coil3.compose)
     implementation(libs.coil3.network.okhttp)

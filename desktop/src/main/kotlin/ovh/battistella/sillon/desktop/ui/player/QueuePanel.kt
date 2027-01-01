@@ -17,15 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,8 +34,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.ui.AppState
+import ovh.battistella.sillon.desktop.ui.Edge
 import ovh.battistella.sillon.desktop.ui.components.Cover
+import ovh.battistella.sillon.desktop.ui.edge
 import ovh.battistella.sillon.playback.PlayableTrack
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.GroupLabel
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
 
 @Composable
 fun QueuePanel(app: AppState, modifier: Modifier = Modifier) {
@@ -53,11 +54,11 @@ fun QueuePanel(app: AppState, modifier: Modifier = Modifier) {
     LaunchedEffect(state.index, state.queue.size) {
         if (state.index >= 0) runCatching { list.animateScrollToItem(state.index) }
     }
-    Column(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Column(modifier.background(MaterialTheme.colorScheme.background).edge(Edge.START)) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(strings.queue, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            if (state.queue.isNotEmpty()) TextButton(onClick = { playback.stop() }) { Text(strings.queueClear) }
-            IconButton(onClick = { app.queueOpen = false }) { Icon(Icons.Filled.Close, strings.back) }
+            if (state.queue.isNotEmpty()) Button(onClick = { playback.stop() }, variant = ButtonVariant.GHOST) { Text(strings.queueClear) }
+            IconButton(onClick = { app.queueOpen = false }) { Icon(Lucide.X, strings.back) }
         }
         if (state.queue.isEmpty()) {
             Text(strings.playerNothing, Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -98,12 +99,7 @@ fun QueuePanel(app: AppState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Section(title: String) {
-    Text(
-        title,
-        Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
+    GroupLabel(title, Modifier.padding(start = 8.dp, top = 12.dp, bottom = 6.dp))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -125,7 +121,7 @@ private fun QueueRow(
     Row(
         Modifier.fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(if (current) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+            .background(if (current) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
             .hoverable(interaction)
             .combinedClickable(onClick = {}, onDoubleClick = onJump)
             .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -137,7 +133,7 @@ private fun QueueRow(
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -151,9 +147,9 @@ private fun QueueRow(
             )
         }
         if (hovered) {
-            if (canMoveUp) IconButton(onClick = onMoveUp, Modifier.size(30.dp)) { Icon(Icons.Filled.KeyboardArrowUp, strings.queueMoveUp) }
-            if (canMoveDown) IconButton(onClick = onMoveDown, Modifier.size(30.dp)) { Icon(Icons.Filled.KeyboardArrowDown, strings.queueMoveDown) }
-            IconButton(onClick = onRemove, Modifier.size(30.dp)) { Icon(Icons.Filled.Close, strings.queueRemove, Modifier.size(18.dp)) }
+            if (canMoveUp) IconButton(onClick = onMoveUp, Modifier.size(30.dp)) { Icon(Lucide.ChevronUp, strings.queueMoveUp) }
+            if (canMoveDown) IconButton(onClick = onMoveDown, Modifier.size(30.dp)) { Icon(Lucide.ChevronDown, strings.queueMoveDown) }
+            IconButton(onClick = onRemove, Modifier.size(30.dp)) { Icon(Lucide.X, strings.queueRemove, Modifier.size(16.dp)) }
         }
     }
 }

@@ -2,15 +2,7 @@ package ovh.battistella.sillon.ui.screens.queue
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +14,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.playback.PlayableTrack
+import ovh.battistella.sillon.ui.kit.DropdownMenu
+import ovh.battistella.sillon.ui.kit.DropdownMenuItem
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
 
 /** Queues tracks and says so: the toast is read by TalkBack too. */
 @Composable
@@ -45,7 +41,7 @@ fun QueueMenuAction(onQueue: (QueuePlace) -> Unit, viewModel: QueueEditViewModel
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
+            Icon(Lucide.EllipsisVertical, contentDescription = stringResource(R.string.action_more))
         }
         QueueMenu(open, canPlayNext, onDismiss = { open = false }, onQueue = onQueue)
     }
@@ -70,16 +66,16 @@ fun TrackQueueMenu(
 private fun QueueMenu(open: Boolean, canPlayNext: Boolean, onDismiss: () -> Unit, onQueue: (QueuePlace) -> Unit) {
     DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
         if (canPlayNext) DropdownMenuItem(
-            text = { Text(stringResource(R.string.queue_play_next)) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, contentDescription = null) },
+            stringResource(R.string.queue_play_next),
+            icon = Lucide.ListStart,
             onClick = {
                 onDismiss()
                 onQueue(QueuePlace.NEXT)
             },
         )
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.queue_add)) },
-            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null) },
+            stringResource(R.string.queue_add),
+            icon = Lucide.ListPlus,
             onClick = {
                 onDismiss()
                 onQueue(QueuePlace.END)

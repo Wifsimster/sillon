@@ -2,6 +2,7 @@ package ovh.battistella.sillon.ui.screens.search
 
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,8 +71,9 @@ fun GenreTile(genre: GenreTileUi, onGenre: (String) -> Unit, modifier: Modifier 
     Box(
         modifier
             .heightIn(min = 76.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
             .clickable(onClickLabel = openLabel) { onGenre(genre.key) }
             .clearAndSetSemantics {
                 contentDescription = description
@@ -83,13 +84,13 @@ fun GenreTile(genre: GenreTileUi, onGenre: (String) -> Unit, modifier: Modifier 
         // The groove, as on the sleeve: decorative, half outside the tile.
         SillonMark(
             modifier = Modifier.align(Alignment.BottomEnd).offset(x = 18.dp, y = 18.dp).size(64.dp),
-            groove = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+            groove = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
             label = lerp(Color(genre.color), Brand.Sleeve, 0.3f),
         )
         Column(Modifier.padding(start = 14.dp, end = 40.dp, top = 12.dp, bottom = 12.dp)) {
             Text(
                 genre.label,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

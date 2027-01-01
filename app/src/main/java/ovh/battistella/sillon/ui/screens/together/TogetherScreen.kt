@@ -9,25 +9,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,13 +28,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.abs
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.data.jellyfin.GroupState
 import ovh.battistella.sillon.data.jellyfin.SyncPlayGroupInfo
 import ovh.battistella.sillon.together.EndReason
 import ovh.battistella.sillon.together.MyStatus
 import ovh.battistella.sillon.together.TogetherState
-import kotlin.math.abs
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.GroupLabel
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Separator
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,13 +100,13 @@ fun TogetherContent(
                 title = { Text(stringResource(R.string.together_title)) },
                 navigationIcon = {
                     IconButton(onClick = actions.onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        Icon(Lucide.ArrowLeft, stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     if (available == true && state == TogetherState.Off) {
                         IconButton(onClick = actions.onRefresh) {
-                            Icon(Icons.Rounded.Refresh, stringResource(R.string.together_refresh))
+                            Icon(Lucide.RefreshCw, stringResource(R.string.together_refresh))
                         }
                     }
                 },
@@ -144,10 +138,10 @@ private fun LazyListScope.intro() {
 private fun LazyListScope.notOnPlex() {
     intro()
     item {
-        ListItem(
-            leadingContent = { Icon(Icons.Rounded.CloudOff, contentDescription = null) },
-            headlineContent = { Text(stringResource(R.string.together_plex_title)) },
-            supportingContent = { Text(stringResource(R.string.together_plex_body)) },
+        Item(
+            media = { Icon(Lucide.CloudOff, contentDescription = null) },
+            title = { Text(stringResource(R.string.together_plex_title)) },
+            description = { Text(stringResource(R.string.together_plex_body)) },
         )
     }
 }
@@ -162,34 +156,34 @@ private fun LazyListScope.lobby(groups: GroupList, actions: TogetherActions) {
         ) { Text(stringResource(R.string.together_start)) }
     }
     item { Body(stringResource(R.string.together_start_hint), small = true) }
-    item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+    item { Separator(Modifier.padding(vertical = 8.dp)) }
     item { SectionTitle(stringResource(R.string.together_sessions)) }
     when (groups) {
         GroupList.Loading -> item {
-            CircularProgressIndicator(Modifier.padding(16.dp))
+            Spinner(Modifier.padding(16.dp))
         }
         GroupList.Unreachable -> item {
-            ListItem(
-                leadingContent = { Icon(Icons.Rounded.CloudOff, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.together_offline)) },
-                trailingContent = { TextButton(onClick = actions.onRefresh) { Text(stringResource(R.string.action_retry)) } },
+            Item(
+                media = { Icon(Lucide.CloudOff, contentDescription = null) },
+                title = { Text(stringResource(R.string.together_offline)) },
+                actions = { Button(onClick = actions.onRefresh, variant = ButtonVariant.GHOST) { Text(stringResource(R.string.action_retry)) } },
             )
         }
         is GroupList.Loaded -> if (groups.groups.isEmpty()) {
             item { Body(stringResource(R.string.together_no_sessions), small = true) }
         } else {
             items(groups.groups, key = { it.groupId }) { group ->
-                ListItem(
-                    leadingContent = { Icon(Icons.Rounded.Groups, contentDescription = null) },
-                    headlineContent = { Text(group.groupName) },
-                    supportingContent = {
+                Item(
+                    media = { Icon(Lucide.Users, contentDescription = null) },
+                    title = { Text(group.groupName) },
+                    description = {
                         Text(
                             pluralStringResource(R.plurals.together_member_count, group.participants.size, group.participants.size) +
                                 " · " + group.participants.joinToString(", "),
                         )
                     },
-                    trailingContent = {
-                        OutlinedButton(onClick = { actions.onJoin(group) }) { Text(stringResource(R.string.together_join)) }
+                    actions = {
+                        Button(onClick = { actions.onJoin(group) }, variant = ButtonVariant.OUTLINE) { Text(stringResource(R.string.together_join)) }
                     },
                 )
             }
@@ -199,15 +193,15 @@ private fun LazyListScope.lobby(groups: GroupList, actions: TogetherActions) {
 
 private fun LazyListScope.connecting(onCancel: () -> Unit) {
     item {
-        ListItem(
-            leadingContent = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp) },
-            headlineContent = { Text(stringResource(R.string.together_connecting)) },
-            supportingContent = { Text(stringResource(R.string.together_connecting_hint)) },
+        Item(
+            media = { Spinner(Modifier.size(24.dp)) },
+            title = { Text(stringResource(R.string.together_connecting)) },
+            description = { Text(stringResource(R.string.together_connecting_hint)) },
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
     item {
-        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.fillMaxWidth().padding(16.dp), variant = ButtonVariant.OUTLINE) {
             Text(stringResource(R.string.together_cancel))
         }
     }
@@ -218,7 +212,7 @@ private fun LazyListScope.inGroup(state: TogetherState.InGroup, onLeave: () -> U
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 state.groupName,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
@@ -231,19 +225,19 @@ private fun LazyListScope.inGroup(state: TogetherState.InGroup, onLeave: () -> U
     }
     if (state.reconnecting) {
         item {
-            ListItem(
-                leadingContent = { Icon(Icons.Rounded.CloudOff, contentDescription = null) },
-                headlineContent = { Text(stringResource(R.string.together_reconnecting)) },
+            Item(
+                media = { Icon(Lucide.CloudOff, contentDescription = null) },
+                title = { Text(stringResource(R.string.together_reconnecting)) },
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
             )
         }
     }
     item { SectionTitle(stringResource(R.string.together_this_phone)) }
     item {
-        ListItem(
-            leadingContent = { Icon(Icons.Rounded.Smartphone, contentDescription = null) },
-            headlineContent = { Text(stringResource(statusText(state.me))) },
-            supportingContent = state.driftMs?.let { drift ->
+        Item(
+            media = { Icon(Lucide.Smartphone, contentDescription = null) },
+            title = { Text(stringResource(statusText(state.me))) },
+            description = state.driftMs?.let { drift ->
                 @Composable { Text(stringResource(R.string.together_drift, abs(drift))) }
             },
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -253,15 +247,15 @@ private fun LazyListScope.inGroup(state: TogetherState.InGroup, onLeave: () -> U
         SectionTitle(pluralStringResource(R.plurals.together_member_count, state.members.size, state.members.size))
     }
     items(state.members.withIndex().toList(), key = { (index, name) -> "$index:$name" }) { (_, name) ->
-        ListItem(
-            leadingContent = { Icon(Icons.Rounded.Person, contentDescription = null) },
-            headlineContent = { Text(name) },
-            supportingContent = { Text(stringResource(memberText(state.groupState))) },
+        Item(
+            media = { Icon(Lucide.User, contentDescription = null) },
+            title = { Text(name) },
+            description = { Text(stringResource(memberText(state.groupState))) },
         )
     }
     item { Body(stringResource(R.string.together_members_hint), small = true) }
     item {
-        OutlinedButton(onClick = onLeave, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Button(onClick = onLeave, modifier = Modifier.fillMaxWidth().padding(16.dp), variant = ButtonVariant.OUTLINE) {
             Text(stringResource(R.string.together_leave))
         }
     }
@@ -316,12 +310,7 @@ private fun endedText(reason: EndReason): Int = when (reason) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
-    )
+    GroupLabel(text, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp))
 }
 
 @Composable

@@ -12,21 +12,22 @@ import ovh.battistella.sillon.data.settings.ThemePreferences
 
 class ThemeColorsTest {
     @Test
-    fun `amber is the brand's own scheme`() {
-        assertEquals(Brand.Label, sillonColorScheme(dark = true).primary)
-        assertEquals(Color(0xFF8A5100), sillonColorScheme(dark = false).primary)
-        assertEquals(Brand.Vinyl, sillonColorScheme(dark = true).background)
+    fun `out of the box the scheme is neutral, the logo's amber stays a choice`() {
+        assertEquals(ThemeAccent.NEUTRAL, ThemePreferences().accent)
+        assertEquals(sillonColorScheme(dark = true, ThemeAccent.NEUTRAL).primary, sillonColorScheme(dark = true).primary)
+        assertEquals(Brand.Label, sillonColorScheme(dark = true, ThemeAccent.AMBER).primary)
+        assertEquals(Color(0xFF8A5100), sillonColorScheme(dark = false, ThemeAccent.AMBER).primary)
     }
 
     @Test
     fun `an accent changes the primary role and leaves the surfaces alone`() {
-        val amber = sillonColorScheme(dark = true)
+        val neutral = sillonColorScheme(dark = true)
         val teal = sillonColorScheme(dark = true, accent = ThemeAccent.TEAL)
         assertEquals(Color(ThemeAccent.TEAL.dark.primary), teal.primary)
-        assertNotEquals(amber.primary, teal.primary)
-        assertEquals(amber.secondaryContainer, teal.secondaryContainer)
-        assertEquals(amber.secondary, teal.secondary)
-        assertEquals(amber.background, teal.background)
+        assertNotEquals(neutral.primary, teal.primary)
+        assertEquals(neutral.secondaryContainer, teal.secondaryContainer)
+        assertEquals(neutral.secondary, teal.secondary)
+        assertEquals(neutral.background, teal.background)
     }
 
     @Test

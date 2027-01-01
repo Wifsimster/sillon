@@ -1,30 +1,14 @@
 package ovh.battistella.sillon.ui.screens.player
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import ovh.battistella.sillon.playback.SideEnd
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.ui.graphics.vector.ImageVector
-import ovh.battistella.sillon.ui.components.SlimSlider
 import android.graphics.drawable.BitmapDrawable
 import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.runtime.rememberUpdatedState
-import coil.imageLoader
-import coil.request.ImageRequest
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,34 +19,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,17 +46,27 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
+import coil.imageLoader
+import coil.request.ImageRequest
 import ovh.battistella.sillon.R
-import ovh.battistella.sillon.ui.components.Artwork
-import ovh.battistella.sillon.ui.components.formatDuration
 import ovh.battistella.sillon.playback.PlayerUiState
+import ovh.battistella.sillon.playback.SideEnd
 import ovh.battistella.sillon.playback.SideState
 import ovh.battistella.sillon.playback.mystery.KeepResult
 import ovh.battistella.sillon.playback.mystery.Mystery
 import ovh.battistella.sillon.playback.mystery.MysteryMask
 import ovh.battistella.sillon.sonos.Output
 import ovh.battistella.sillon.sonos.OutputNotice
+import ovh.battistella.sillon.ui.components.Artwork
 import ovh.battistella.sillon.ui.components.Wear
+import ovh.battistella.sillon.ui.components.formatDuration
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.DropdownMenu
+import ovh.battistella.sillon.ui.kit.DropdownMenuItem
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Slider
+import ovh.battistella.sillon.ui.kit.Spinner
 import ovh.battistella.sillon.ui.screens.mystery.MysteryCover
 import ovh.battistella.sillon.ui.screens.mystery.MysteryHiddenActions
 import ovh.battistella.sillon.ui.screens.mystery.MysteryReveal
@@ -204,7 +190,7 @@ fun PlayerContent(
                 },
                 modifier = square,
             )
-            else -> Artwork(state.artworkUri, square, cornerRadius = 16.dp, wear = wear)
+            else -> Artwork(state.artworkUri, square, cornerRadius = 12.dp, wear = wear)
         }
     }
     val words: @Composable (SideEnd?) -> Unit = { end ->
@@ -231,7 +217,7 @@ fun PlayerContent(
         }
         val duration = state.durationMs.coerceAtLeast(1L).toFloat()
         Column {
-            SlimSlider(
+            Slider(
                 value = scrubbing ?: state.positionMs.coerceAtMost(state.durationMs).toFloat(),
                 valueRange = 0f..duration,
                 onValueChange = { scrubbing = it },
@@ -253,29 +239,27 @@ fun PlayerContent(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val active = MaterialTheme.colorScheme.primary
-            val inactive = MaterialTheme.colorScheme.onSurfaceVariant
-            IconButton(onClick = controls::toggleShuffle) {
-                Icon(Icons.Rounded.Shuffle, stringResource(R.string.album_shuffle), tint = if (state.shuffle) active else inactive)
+            IconButton(onClick = controls::toggleShuffle, pressed = state.shuffle) {
+                Icon(Lucide.Shuffle, stringResource(R.string.album_shuffle))
             }
             IconButton(onClick = controls::previous) {
-                Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), Modifier.size(36.dp))
+                Icon(Lucide.SkipBack, stringResource(R.string.player_previous), Modifier.size(24.dp))
             }
-            FilledIconButton(onClick = controls::playPause, modifier = Modifier.size(72.dp)) {
+            IconButton(onClick = controls::playPause, modifier = Modifier.size(64.dp), variant = ButtonVariant.DEFAULT, shape = CircleShape) {
                 if (state.isPlaying) {
-                    Icon(Icons.Rounded.Pause, stringResource(R.string.player_pause), Modifier.size(40.dp))
+                    Icon(Lucide.Pause, stringResource(R.string.player_pause), Modifier.size(26.dp))
                 } else {
-                    Icon(Icons.Rounded.PlayArrow, stringResource(R.string.player_play), Modifier.size(40.dp))
+                    Icon(Lucide.Play, stringResource(R.string.player_play), Modifier.size(26.dp))
                 }
             }
             IconButton(onClick = controls::next, enabled = state.hasNext) {
-                Icon(Icons.Rounded.SkipNext, stringResource(R.string.player_next), Modifier.size(36.dp))
+                Icon(Lucide.SkipForward, stringResource(R.string.player_next), Modifier.size(24.dp))
             }
-            IconButton(onClick = controls::cycleRepeat) {
+            IconButton(onClick = controls::cycleRepeat, pressed = state.repeatMode != Player.REPEAT_MODE_OFF) {
                 when (state.repeatMode) {
-                    Player.REPEAT_MODE_ONE -> Icon(Icons.Rounded.RepeatOne, stringResource(R.string.auto_repeat_one), tint = active)
-                    Player.REPEAT_MODE_ALL -> Icon(Icons.Rounded.Repeat, stringResource(R.string.auto_repeat_all), tint = active)
-                    else -> Icon(Icons.Rounded.Repeat, stringResource(R.string.auto_repeat_off), tint = inactive)
+                    Player.REPEAT_MODE_ONE -> Icon(Lucide.Repeat1, stringResource(R.string.auto_repeat_one))
+                    Player.REPEAT_MODE_ALL -> Icon(Lucide.Repeat, stringResource(R.string.auto_repeat_all))
+                    else -> Icon(Lucide.Repeat, stringResource(R.string.auto_repeat_off))
                 }
             }
         }
@@ -284,7 +268,7 @@ fun PlayerContent(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to tint.copy(alpha = 0.55f), 0.75f to background))
+            .background(Brush.verticalGradient(0f to tint.copy(alpha = 0.32f), 0.75f to background))
             .safeDrawingPadding(),
     ) {
         val sideBySide = maxWidth > maxHeight && maxWidth >= 600.dp
@@ -362,7 +346,7 @@ private fun NowPlayingTitle(state: PlayerUiState, side: String?) {
             Text(
                 stringResource(R.string.side_label, side),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
@@ -423,25 +407,24 @@ fun PlayerHeader(
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = onClose) {
-            Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.action_back))
+            Icon(Lucide.ChevronDown, stringResource(R.string.action_back))
         }
         Spacer(Modifier.weight(1f))
         if (onOutput != null) {
-            IconButton(onClick = onOutput) {
+            IconButton(onClick = onOutput, pressed = if (outputName != null) true else null) {
                 Icon(
-                    Icons.Rounded.Speaker,
+                    Lucide.Speaker,
                     if (outputName != null) stringResource(R.string.output_open_active, outputName) else stringResource(R.string.output_open),
-                    tint = if (outputName != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
             }
         }
         if (onQueue != null) {
             IconButton(onClick = onQueue) {
-                Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.queue_open))
+                Icon(Lucide.ListMusic, stringResource(R.string.queue_open))
             }
         }
         if (startingRadio) {
-            CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+            Spinner(Modifier.padding(14.dp).size(20.dp))
         } else if (showRadio || onShareCard != null || onTogether != null) {
             PlayerMenu(
                 onRadio = onRadio.takeIf { showRadio },
@@ -465,13 +448,13 @@ private fun PlayerMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_more))
+            Icon(Lucide.EllipsisVertical, stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val entry: @Composable (Int, ImageVector, Boolean, () -> Unit) -> Unit = { label, icon, enabled, action ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { Icon(icon, contentDescription = null) },
+                    stringResource(label),
+                    icon = icon,
                     enabled = enabled,
                     onClick = {
                         open = false
@@ -479,10 +462,10 @@ private fun PlayerMenu(
                     },
                 )
             }
-            if (onRadio != null) entry(R.string.track_radio, Icons.Rounded.Radio, radioEnabled, onRadio)
-            if (onShareCard != null) entry(R.string.share_card, Icons.Rounded.Share, true, onShareCard)
+            if (onRadio != null) entry(R.string.track_radio, Lucide.Radio, radioEnabled, onRadio)
+            if (onShareCard != null) entry(R.string.share_card, Lucide.Share2, true, onShareCard)
             if (onTogether != null) {
-                entry(if (onSonos) R.string.together_not_on_sonos else R.string.together_open, Icons.Rounded.Groups, !onSonos, onTogether)
+                entry(if (onSonos) R.string.together_not_on_sonos else R.string.together_open, Lucide.Users, !onSonos, onTogether)
             }
         }
     }

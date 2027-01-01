@@ -30,18 +30,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,15 +42,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import ovh.battistella.sillon.data.sort.SortableTrack
 import ovh.battistella.sillon.data.sort.TrackOrder
 import ovh.battistella.sillon.data.sort.TrackSort
 import ovh.battistella.sillon.data.sort.next
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
-import kotlin.math.roundToInt
+import ovh.battistella.sillon.ui.kit.DropdownMenu
+import ovh.battistella.sillon.ui.kit.DropdownMenuItem
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Separator
 
 data class TileUi(
     val key: String,
@@ -96,7 +91,7 @@ fun TileGrid(
     header: (@Composable () -> Unit)? = null,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(168.dp),
+        columns = GridCells.Adaptive(164.dp),
         modifier = modifier.fillMaxSize(),
         state = state,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
@@ -177,7 +172,7 @@ fun TrackListHeader(
         HeaderCell(strings.columnDuration, TrackSort.DURATION, order, onOrder, Modifier.width(DurationWidth), Arrangement.End)
         Spacer(Modifier.width(MenuWidth))
     }
-    HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    Separator(Modifier.padding(horizontal = 8.dp))
 }
 
 @Composable
@@ -196,7 +191,7 @@ private fun HeaderCell(
         order!!.descending == column.descendingFirst -> strings.sortReverse
         else -> strings.sortReset
     }
-    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Tooltip(hint, modifier) {
         Row(
             Modifier
@@ -217,7 +212,7 @@ private fun HeaderCell(
             )
             if (active) {
                 Icon(
-                    if (order!!.descending) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
+                    if (order!!.descending) Lucide.ArrowDown else Lucide.ArrowUp,
                     null,
                     Modifier.padding(start = 2.dp).size(14.dp),
                     tint = color,
@@ -262,17 +257,17 @@ fun TrackRow(
                 .hoverable(interaction)
                 .combinedClickable(onClick = {}, onDoubleClick = onPlay)
                 .padding(horizontal = 8.dp)
-                .height(52.dp)
+                .height(50.dp)
                 .alpha(if (skipped && !playing) 0.5f else 1f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(NumberWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 when {
                     hovered -> Tooltip(strings.play) {
-                        IconButton(onClick = onPlay) { Icon(Icons.Filled.PlayArrow, strings.play) }
+                        IconButton(onClick = onPlay) { Icon(Lucide.Play, strings.play) }
                     }
                     playing -> Tooltip(strings.nowPlaying) {
-                        Icon(Icons.Filled.Equalizer, strings.nowPlaying, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Lucide.AudioLines, strings.nowPlaying, tint = MaterialTheme.colorScheme.primary)
                     }
                     else -> Text(
                         track.number?.toString().orEmpty(),
@@ -284,7 +279,7 @@ fun TrackRow(
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(
                     track.title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleSmall,
                     color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -331,7 +326,7 @@ fun TrackRow(
                     Tooltip(hint) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                             repeat(stars) {
-                                Icon(Icons.Filled.Star, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                                Icon(Lucide.StarFilled, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -339,40 +334,30 @@ fun TrackRow(
             }
             Text(
                 track.durationMs?.let(::formatDuration).orEmpty(),
-                Modifier.width(DurationWidth),
+                Modifier.width(DurationWidth).padding(end = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
             )
-            Box {
+            Box(Modifier.width(MenuWidth), contentAlignment = Alignment.Center) {
                 val visible = hovered || menu
                 Tooltip(if (visible) strings.more else null) {
                     IconButton(onClick = { menu = true }, Modifier.alpha(if (visible) 1f else 0f)) {
-                        Icon(Icons.Filled.MoreVert, strings.more)
+                        Icon(Lucide.EllipsisVertical, strings.more)
                     }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(strings.queuePlayNext) }, onClick = {
-                        menu = false
-                        onPlayNext()
-                    })
-                    DropdownMenuItem(text = { Text(strings.queueAdd) }, onClick = {
-                        menu = false
-                        onAddToQueue()
-                    })
-                    if (onRemoveFromPlaylist != null || onDelete != null) HorizontalDivider()
-                    if (onRemoveFromPlaylist != null) {
-                        DropdownMenuItem(text = { Text(strings.trackRemoveFromPlaylist) }, onClick = {
+                    val entry: @Composable (String, ImageVector, Boolean, () -> Unit) -> Unit = { text, icon, destructive, action ->
+                        DropdownMenuItem(text, icon = icon, destructive = destructive, onClick = {
                             menu = false
-                            onRemoveFromPlaylist()
+                            action()
                         })
                     }
-                    if (onDelete != null) {
-                        DropdownMenuItem(text = { Text(strings.trackDelete, color = MaterialTheme.colorScheme.error) }, onClick = {
-                            menu = false
-                            onDelete()
-                        })
-                    }
+                    entry(strings.queuePlayNext, Lucide.ListStart, false, onPlayNext)
+                    entry(strings.queueAdd, Lucide.ListPlus, false, onAddToQueue)
+                    if (onRemoveFromPlaylist != null || onDelete != null) Separator(Modifier.padding(vertical = 4.dp))
+                    if (onRemoveFromPlaylist != null) entry(strings.trackRemoveFromPlaylist, Lucide.Minus, false, onRemoveFromPlaylist)
+                    if (onDelete != null) entry(strings.trackDelete, Lucide.Trash2, true, onDelete)
                 }
             }
         }

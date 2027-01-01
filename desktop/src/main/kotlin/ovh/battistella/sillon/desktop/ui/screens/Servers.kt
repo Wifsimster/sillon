@@ -1,5 +1,6 @@
 package ovh.battistella.sillon.desktop.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,11 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,6 +34,9 @@ import ovh.battistella.sillon.desktop.ui.AppState
 import ovh.battistella.sillon.desktop.ui.components.Load
 import ovh.battistella.sillon.desktop.ui.components.LoadContent
 import ovh.battistella.sillon.desktop.ui.components.toFailed
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.Item
 
 private data class ServersUi(val servers: List<PlexResource>, val connecting: String? = null, val unreachable: String? = null)
 
@@ -84,13 +86,13 @@ fun ServersScreen(app: AppState) {
                 Text(strings.serversTitle, style = MaterialTheme.typography.headlineMedium)
                 Box(Modifier.weight(1f)) {
                     LoadContent(state, model::load) { ui ->
-                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (ui.servers.isEmpty()) Text(strings.serversEmpty, style = MaterialTheme.typography.bodyLarge)
                             ui.servers.forEach { server ->
-                                ListItem(
-                                    headlineContent = { Text(server.name) },
-                                    supportingContent = { Text(if (server.owned) strings.serversOwned else strings.serversShared) },
-                                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { model.select(server) },
+                                Item(
+                                    title = { Text(server.name) },
+                                    description = { Text(if (server.owned) strings.serversOwned else strings.serversShared) },
+                                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium).clickable { model.select(server) },
                                 )
                             }
                             ui.connecting?.let { Text(strings.serversConnecting(it), style = MaterialTheme.typography.bodyMedium) }
@@ -100,7 +102,7 @@ fun ServersScreen(app: AppState) {
                         }
                     }
                 }
-                TextButton(onClick = model::signOut) { Text(strings.signOut) }
+                Button(onClick = model::signOut, variant = ButtonVariant.GHOST) { Text(strings.signOut) }
             }
         }
     }

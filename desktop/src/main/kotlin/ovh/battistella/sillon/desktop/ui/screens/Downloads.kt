@@ -12,14 +12,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -28,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.awt.Desktop
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,8 +41,11 @@ import ovh.battistella.sillon.desktop.ui.components.Cover
 import ovh.battistella.sillon.desktop.ui.components.Message
 import ovh.battistella.sillon.desktop.ui.components.formatSize
 import ovh.battistella.sillon.playback.StreamUrls
-import java.awt.Desktop
-import java.io.File
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Progress
 
 data class DownloadedAlbum(
     val key: String,
@@ -133,8 +132,8 @@ fun DownloadsScreen(app: AppState, entry: StackEntry) {
                     Modifier.weight(1f),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (list.any { it.failed > 0 }) OutlinedButton(onClick = model::retryFailed) { Text(strings.downloadsRetryFailed) }
-                OutlinedButton(onClick = model::openFolder) { Text(strings.downloadsOpenFolder) }
+                if (list.any { it.failed > 0 }) Button(onClick = model::retryFailed, variant = ButtonVariant.OUTLINE) { Text(strings.downloadsRetryFailed) }
+                Button(onClick = model::openFolder, variant = ButtonVariant.OUTLINE) { Text(strings.downloadsOpenFolder) }
             }
         }
         items(list, key = { it.key }) { album ->
@@ -155,10 +154,10 @@ fun DownloadsScreen(app: AppState, entry: StackEntry) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (album.active) LinearProgressIndicator(progress = { album.progress }, Modifier.fillMaxWidth().padding(top = 6.dp))
+                    if (album.active) Progress(progress = { album.progress }, Modifier.fillMaxWidth().padding(top = 6.dp))
                 }
-                IconButton(onClick = { model.play(album) }, enabled = album.done > 0) { Icon(Icons.Filled.PlayArrow, strings.play) }
-                IconButton(onClick = { model.remove(album) }) { Icon(Icons.Filled.Delete, strings.downloadRemove) }
+                IconButton(onClick = { model.play(album) }, enabled = album.done > 0) { Icon(Lucide.Play, strings.play) }
+                IconButton(onClick = { model.remove(album) }) { Icon(Lucide.Trash2, strings.downloadRemove) }
             }
         }
     }

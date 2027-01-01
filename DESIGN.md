@@ -12,9 +12,10 @@ amber of the label.
 > *Your music, your server, one groove.*
 
 Sillon plays the music people keep on their own server. The design stays out
-of the way of the covers (the colour on screen should come from the music),
-and keeps a little warmth of the physical record: a serif on the titles, warm
-blacks instead of grey, amber instead of a tech blue.
+of the way of the covers: the colour on screen should come from the music. The
+interface itself is modern and sober, neutral surfaces, thin borders, one
+typeface. The warmth of the physical record stays where it says something: the
+logo, the turning disc, the sleeve.
 
 ## Logo
 
@@ -48,33 +49,45 @@ another colour than amber except in monochrome uses.
 
 ## Colour
 
+**The brand** keeps its five colours, for the logo, the record, the mystery
+sleeve and the share cards:
+
 | Name | Hex | Role |
 |---|---|---|
-| **Vinyl** | `#15120F` | Dark background; text on light |
-| **Groove** | `#2A241E` | Dark surfaces, cards, the icon's background family |
-| **Sleeve** | `#F6EFE4` | Light background family; text on dark |
-| **Label** | `#E8A33D` | Accent: primary in dark, the logo's label |
-| **Rust** | `#C2552B` | Second accent (secondary) |
+| **Vinyl** | `#15120F` | The disc; the logo's dark background |
+| **Groove** | `#2A241E` | The disc's grooves |
+| **Sleeve** | `#F6EFE4` | The logo's groove, its light background |
+| **Label** | `#E8A33D` | The logo's label |
+| **Rust** | `#C2552B` | Share cards |
 
-The Material 3 schemes in `ui/theme/Theme.kt` derive from these. In light, the
-amber is darkened to `#8A5100` to stay readable on cream (WCAG AA).
+**The interface** follows [shadcn/ui](https://ui.shadcn.com)'s tokens on its
+*stone* scale, a warm grey. They are carried by the Material 3 colour roles, so
+every component reads them from `MaterialTheme` (`ui-kit/.../ui/theme/Tokens.kt`):
+
+| Token | Role in code | Use |
+|---|---|---|
+| background / foreground | `background`, `onSurface` | The page and its text |
+| card, popover | `surfaceContainer` | Cards, menus, dialogs, sheets |
+| sidebar | `surfaceContainerLow` | The computer's sidebar |
+| muted | `surfaceContainerHigh` | Cover placeholders, secondary buttons |
+| accent | `surfaceContainerHighest` | Selected items, the unplayed part of a track |
+| muted-foreground | `onSurfaceVariant` | Secondary text and icons |
+| border / input | `outlineVariant` / `outline` | Edges of cards / of fields |
+| primary | `primary` | The main button, what is on, the elapsed part of a track |
+| destructive | `error` | Errors |
 
 Settings → Appearance → **Theme** lets people make it their own, with a live
-preview: light, dark or following the system; *pure black* instead of vinyl
-black in dark (for OLED screens); an accent colour in place of the amber; and
-Material You (wallpaper colours, Android 12+), which overrides the accent. The
-accents are Amber (the default), Rust, Olive, Teal, Indigo and Plum
-(`ThemeAccent` in `shared/.../data/settings/ThemeChoices.kt`); each has a light
-and a dark tone that reads at WCAG AA on cream, vinyl and pure black. The accent takes
-the primary role only; the rust secondary, the warm surfaces, the neutral
-containers and the logo's amber label stay. Everything is off by default: the brand's colours come first.
-The Windows app has the same choices in its Settings → Appearance.
+preview: light, dark or following the system; *pure black* in dark (for OLED
+screens); an accent colour; and Material You (wallpaper colours, Android 12+),
+which overrides the accent. The accents are Graphite (neutral, the default),
+Amber, Rust, Olive, Teal, Indigo and Plum (`ThemeAccent` in
+`shared/.../data/settings/ThemeChoices.kt`); each has a light and a dark tone
+that reads at WCAG AA. The accent takes the primary role only. The Windows app
+has the same choices in its Settings → Appearance.
 
-Surfaces are neutral: cards, tiles, selected items and unplayed progress tracks
-are warm greys of the vinyl or the sleeve, never a tint of the accent. The
-accent is for what plays and for the main thing to touch: the play and shuffle
-buttons, the elapsed part of a track, the current track, the icon of the current
-page. A genre keeps its own colour on its small disc only.
+Since the default accent is close to the colour of the text, **a state is never
+told by colour alone**: the playing track has a sound-wave icon, a pressed
+toggle has a background, a choice has a check.
 
 The player borrows its colour from the cover: the cover's average colour washes
 down from the top of the screen.
@@ -83,11 +96,27 @@ down from the top of the screen.
 
 | Family | Weights | Use |
 |---|---|---|
-| **Fraunces** | SemiBold | Display, headlines and large titles: screen titles, album and track titles in the player |
-| **DM Sans** | Regular, Medium, Bold | Everything else: lists, labels, buttons, body |
+| **DM Sans** | Regular, Medium, SemiBold, Bold | The whole interface |
+| **Fraunces** | SemiBold | The name *Sillon*, the mystery sleeve's "?", share cards |
 
 Both are SIL Open Font License fonts, bundled in `res/font/` (≈ 260 KB), with
 their licences in [`docs/fonts/`](docs/fonts).
+
+## Icons
+
+[Lucide](https://lucide.dev) (ISC licence, in [`docs/icons/`](docs/icons)),
+24 dp, 2 dp strokes. `ui-kit/.../ui/kit/Lucide.kt` is generated: to add an icon,
+add its name to `scripts/lucide-icons.py` and run it.
+
+## Components
+
+shadcn/ui is made for React; `ui-kit/` is its look and behaviour written in
+Compose, compiled into both apps: `Button` (primary, secondary, outline, ghost,
+destructive), `IconButton`, `Card`, `Item`, `Input`, `Switch`, `Checkbox`,
+`RadioItem`, `Toggle`, `Select`, `Tabs`, `Chip`, `Slider`, `Progress`, `Spinner`,
+`Alert`, `Dialog`, `DropdownMenu`, `Separator`. Use these rather than the Material 3
+ones. A press or a hover is a flat veil, without ripple or shadow. Controls are
+smaller on a computer (`LocalCompact`), and keep 48 dp touch targets on a phone.
 
 ## Layout
 
@@ -103,28 +132,42 @@ their licences in [`docs/fonts/`](docs/fonts).
   current one, which opens a dialog on the phone and a menu on a computer.
 - **Browse from Search.** On the phone, *Artists* and *Albums* open from the top
   of the Search page; the bottom bar keeps its three tabs.
+- **Search answers as you type.** The library the app already knows answers at
+  once, whatever the accents, the word order or a small typo; the server's
+  results then join in. The best match comes first, then artists, albums, tracks,
+  playlists and genres, with a filter for each. Recent searches stay on the
+  device. Offline, a phone searches its downloads.
 - **Edges line up.** Titles, cards and covers share the same left edge.
 
 ## Shape and motion
 
-- Corners: 6 / 10 / 16 / 24 / 32 dp (extra small → extra large). Covers use 8–16 dp, circles for artists.
+- Corners: 6 / 8 / 10 / 12 / 16 dp (extra small → extra large). Circles for artists.
+- Cards have a 1 dp border and no shadow.
 - An album's page shows the record peeking out of its sleeve. While the album plays, the record slides
   further out and turns at 33⅓ rpm; with *Remove animations* on, it moves out without turning.
 - The player's tint animates over 600 ms when the track changes.
-- Splash screen: the spiral on vinyl black, then the app.
+- Opening the app: the label, the groove cut around it from the rim in 900 ms, the
+  name, then the app, which has been loading underneath. A press skips it. With
+  *Remove animations* on (or Windows' animation effects off), or when the app
+  opens from a notification, it goes straight to the app.
 - End of a side (*Listen by side*): the spiral as a record, the tonearm swings
   up and away in 900 ms. With *Remove animations* on, the screen fades in with
   the arm already lifted.
 
 ## On a computer
 
-The Windows app keeps the same identity: the same palette, Fraunces and
-DM Sans, the spiral on the sign-in screen and behind covers that are still
+The Windows app keeps the same identity: the same tokens, components and
+icons, the spiral on the sign-in screen and behind covers that are still
 loading. The layout is a desktop one: on the left, *Listen* and *Search*, then the
 library as a named group, and the settings at the bottom; the page in the
 middle, the player along the bottom, the queue as a panel on the right. The
-cover still tints the full-size player. Corners, type scale and colour roles
-come from the same tables as above (`desktop/.../ui/theme/Theme.kt`).
+cover still tints the full-size player. `Ctrl` + `K` opens the search; the arrows
+and `Enter` walk its results.
+
+**Updates stay out of the way**: a small card at the bottom of the sidebar says
+what is happening (downloading, ready, failed, installed), with one main button.
+*Restart now* draws a calm full-window "Updating…" page, then Sillon closes and
+opens again by itself. Ignored, the update installs at the next start.
 
 ## Voice
 

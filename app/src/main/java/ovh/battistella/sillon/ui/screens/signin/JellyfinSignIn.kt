@@ -11,13 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +32,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.Input
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @Composable
 fun JellyfinSignIn(onBack: () -> Unit, viewModel: JellyfinSignInViewModel = hiltViewModel()) {
@@ -56,20 +55,20 @@ fun JellyfinSignIn(onBack: () -> Unit, viewModel: JellyfinSignInViewModel = hilt
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.jellyfin_title), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.jellyfin_title), style = MaterialTheme.typography.headlineSmall)
 
         if (server == null) {
             Text(
                 stringResource(R.string.jellyfin_body),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            OutlinedTextField(
+            Input(
                 value = address,
                 onValueChange = { address = it },
-                label = { Text(stringResource(R.string.jellyfin_address)) },
-                placeholder = { Text(stringResource(R.string.jellyfin_address_hint)) },
-                singleLine = true,
+                label = stringResource(R.string.jellyfin_address),
+                placeholder = stringResource(R.string.jellyfin_address_hint),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { viewModel.findServer(address) }),
                 modifier = Modifier.fillMaxWidth(),
@@ -82,7 +81,8 @@ fun JellyfinSignIn(onBack: () -> Unit, viewModel: JellyfinSignInViewModel = hilt
         } else if (state.quickConnectCode != null) {
             Text(
                 stringResource(R.string.jellyfin_quick_connect_body),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             Text(
@@ -100,22 +100,21 @@ fun JellyfinSignIn(onBack: () -> Unit, viewModel: JellyfinSignInViewModel = hilt
         } else {
             Text(
                 stringResource(R.string.jellyfin_server_found, server.second.serverName.ifBlank { server.first }),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            OutlinedTextField(
+            Input(
                 value = username,
                 onValueChange = { username = it },
-                label = { Text(stringResource(R.string.jellyfin_username)) },
-                singleLine = true,
+                label = stringResource(R.string.jellyfin_username),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            Input(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text(stringResource(R.string.jellyfin_password)) },
-                singleLine = true,
+                label = stringResource(R.string.jellyfin_password),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { viewModel.signIn(username, password) }),
@@ -126,14 +125,15 @@ fun JellyfinSignIn(onBack: () -> Unit, viewModel: JellyfinSignInViewModel = hilt
                 enabled = username.isNotBlank() && !state.busy,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.jellyfin_sign_in)) }
-            OutlinedButton(
+            Button(
                 onClick = viewModel::startQuickConnect,
                 enabled = !state.busy,
                 modifier = Modifier.fillMaxWidth(),
+                variant = ButtonVariant.OUTLINE,
             ) { Text(stringResource(R.string.jellyfin_quick_connect)) }
         }
 
-        if (state.busy) CircularProgressIndicator()
+        if (state.busy) Spinner()
         state.error?.let { error ->
             Text(
                 stringResource(
@@ -149,7 +149,7 @@ fun JellyfinSignIn(onBack: () -> Unit, viewModel: JellyfinSignInViewModel = hilt
             )
         }
 
-        TextButton(onClick = { if (server != null) viewModel.changeServer() else onBack() }) {
+        Button(onClick = { if (server != null) viewModel.changeServer() else onBack() }, variant = ButtonVariant.GHOST) {
             Text(stringResource(if (server != null) R.string.jellyfin_other_server else R.string.action_back))
         }
     }

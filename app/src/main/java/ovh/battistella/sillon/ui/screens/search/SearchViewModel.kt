@@ -4,9 +4,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ovh.battistella.sillon.data.genres.GenreRepository
 import ovh.battistella.sillon.data.genres.GenreView
 import ovh.battistella.sillon.data.genres.Genres
@@ -39,6 +43,10 @@ import ovh.battistella.sillon.data.plex.ServerEndpoint
 import ovh.battistella.sillon.data.repository.PlexRepository
 import ovh.battistella.sillon.data.repository.isPlayableOffline
 import ovh.battistella.sillon.data.repository.toPlayable
+import ovh.battistella.sillon.data.search.SearchEntry
+import ovh.battistella.sillon.data.search.SearchIndex
+import ovh.battistella.sillon.data.search.SearchKind
+import ovh.battistella.sillon.data.search.SearchPage
 import ovh.battistella.sillon.data.session.Session
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.data.sort.TrackOrder
@@ -46,29 +54,12 @@ import ovh.battistella.sillon.data.sort.decodeTrackOrder
 import ovh.battistella.sillon.data.sort.sortedBy
 import ovh.battistella.sillon.data.wear.SleeveWearRepository
 import ovh.battistella.sillon.download.DownloadManager
-import ovh.battistella.sillon.playback.PlaybackConnection
 import ovh.battistella.sillon.playback.PlayableTrack
+import ovh.battistella.sillon.playback.PlaybackConnection
 import ovh.battistella.sillon.ui.screens.library.TILE_ART_PX
 import ovh.battistella.sillon.ui.screens.library.TileUi
 import ovh.battistella.sillon.ui.screens.library.TrackUi
 import ovh.battistella.sillon.ui.screens.library.toTrackUi
-import java.io.File
-import javax.inject.Inject
-
-data class SearchResults(
-    val artists: List<TileUi>,
-    val albums: List<TileUi>,
-    val tracks: List<TrackUi>,
-) {
-    val isEmpty: Boolean get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty()
-}
-
-sealed interface SearchState {
-    data object Idle : SearchState
-    data object Loading : SearchState
-    data class Failed(val message: String) : SearchState
-    data class Ready(val results: SearchResults) : SearchState
-}
 
 /** The rows shown while nothing is typed. [loading] is true only while there is nothing to show yet. */
 data class SearchHomeUi(
@@ -98,10 +89,19 @@ class SearchViewModel @Inject constructor(
     private val _query = MutableStateFlow("")
     val query = _query.asStateFlow()
 
-    private val retries = MutableStateFlow(0)
+    private val _page = MutableStateFlow(SearchPage())
+    val page = _page.asStateFlow()
 
-    private val _state = MutableStateFlow<SearchState>(SearchState.Idle)
-    val state = _state.asStateFlow()
+    private val _filter = MutableStateFlow<SearchKind?>(null)
+    val filter = _filter.asStateFlow()
+
+    private val _tracks = MutableStateFlow<Map<String, TrackUi>>(emptyMap())
+    val tracks = _tracks.asStateFlow()
+
+    val history: StateFlow<List<String>> = settings.searchHistory
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    private var search: Job? = null
 
     val nowPlaying = playback.state
 
@@ -128,6 +128,30 @@ class SearchViewModel @Inject constructor(
         .map { rows -> downloadedAlbums(rows) }
         .flowOn(Dispatchers.IO)
 
+    private val playlists = MutableStateFlow<List<PlexMetadata>>(emptyList())
+    private val server = MutableStateFlow<ServerEndpoint?>(null)
+
+    private val library: StateFlow<Library> = combine(
+        combine(genres.cached, searchHome.cached) { cached, home ->
+            val hidden = searchHome.hidden(home?.sealed.orEmpty())
+            cached?.albums.orEmpty().filter { it.key !in hidden }
+        },
+        genres.view,
+        playlists,
+    ) { albums, view, lists ->
+        if (view.online) {
+            Library(SearchIndex(SearchIndex.library(albums, view.genres, lists)), view.onPhone)
+        } else {
+            val rows = downloadedRows()
+            val onPhone = rows.groupBy { it.albumKey }.filterKeys { it != null }.map { (key, own) ->
+                SearchEntry(SearchKind.ALBUM, key!!, own.first().album.orEmpty(), own.first().albumArtist ?: own.first().artist)
+            }
+            val songs = rows.map { SearchEntry(SearchKind.TRACK, it.ratingKey, it.title, listOfNotNull(it.artist, it.album).joinToString(" · ")) }
+            val covers = rows.mapNotNull { row -> view.onPhone[row.albumKey]?.let { row.ratingKey to it } }
+            Library(SearchIndex(onPhone + songs + SearchIndex.library(emptyList(), view.genres)), view.onPhone + covers)
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, Library())
+
     val home: StateFlow<SearchHomeUi> = combine(
         combine(searchHome.cached, onPhone, online, refreshing, settings.sleeveWear) { cached, phone, isOnline, busy, wearOn ->
             homeUi(cached, phone, isOnline, busy, wearOn)
@@ -152,43 +176,84 @@ class SearchViewModel @Inject constructor(
             sleeveWear.levels.distinctUntilChanged().collect { runCatching { searchHome.refreshClassics() } }
         }
         viewModelScope.launch {
-            combine(_query, retries) { q, _ -> q }.collectLatest { raw ->
-                val q = raw.trim()
-                if (q.length < MIN_QUERY_LENGTH) {
-                    _state.value = SearchState.Idle
-                    return@collectLatest
-                }
-                delay(DEBOUNCE_MS)
-                _state.value = SearchState.Loading
-                _state.value = runCatching { SearchState.Ready(search(q)) }
-                    .getOrElse {
-                        if (it is CancellationException) throw it
-                        SearchState.Failed(it.message ?: it.javaClass.simpleName)
-                    }
-            }
+            library.drop(1).collect { if (_query.value.isNotBlank()) run(_query.value) }
         }
     }
 
     fun onQueryChange(value: String) {
         _query.value = value
+        run(value)
     }
 
-    fun retry() {
-        retries.value++
+    fun setFilter(kind: SearchKind?) {
+        _filter.value = kind
     }
 
-    fun playTrack(key: String) {
-        // Plays the results in the order shown, so a list sorted by stars plays the best-rated first.
-        val rank = (_state.value as? SearchState.Ready)?.results?.tracks
-            ?.sortedBy(order.value)
-            ?.withIndex()
-            ?.associate { (i, track) -> track.key to i }
-            .orEmpty()
+    fun retry() = run(_query.value)
+
+    private fun run(raw: String) {
+        search?.cancel()
+        val asked = raw.trim()
+        if (asked.isEmpty()) {
+            _page.value = SearchPage()
+            _filter.value = null
+            return
+        }
+        search = viewModelScope.launch {
+            val local = withContext(Dispatchers.Default) { library.value.index.find(asked) }
+            val ask = online.value && asked.length >= MIN_QUERY_LENGTH
+            _page.value = SearchPage(asked, local, searching = ask)
+            if (!ask) return@launch
+            delay(DEBOUNCE_MS)
+            _page.value = try {
+                val answer = askServer(asked)
+                SearchPage(asked, withContext(Dispatchers.Default) { SearchIndex.merge(asked, local, answer) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SearchPage(asked, local, failure = e.message ?: e.javaClass.simpleName)
+            }
+        }
+    }
+
+    private suspend fun askServer(query: String): List<SearchEntry> {
+        val section = repository.currentMusicSection() ?: return emptyList()
+        if (server.value == null) server.value = repository.endpoint()
+        val hubs = repository.search(section.key, query)
+        trackResults = hubs.filter { it.type == "track" }.flatMap { it.metadata }
+        _tracks.value = trackResults.associate {
+            it.ratingKey to it.toTrackUi(null, listOfNotNull(it.trackArtist, it.parentTitle).joinToString(" · "))
+        }
+        return SearchIndex.fromServer(hubs)
+    }
+
+    fun artworkUrl(entry: SearchEntry): String? =
+        library.value.covers[entry.key]?.let { Uri.fromFile(File(it)).toString() }
+            ?: server.value?.let { repository.artworkUrl(it, entry.thumb, TILE_ART_PX) }
+
+    fun remember() {
+        val asked = _query.value
+        viewModelScope.launch { settings.rememberSearch(asked) }
+    }
+
+    fun forget(query: String) {
+        viewModelScope.launch { settings.forgetSearch(query) }
+    }
+
+    fun forgetAll() {
+        viewModelScope.launch { settings.forgetSearches() }
+    }
+
+    fun playTrack(key: String, shown: List<String>) {
         viewModelScope.launch {
-            val results = trackResults.sortedBy { rank[it.ratingKey] ?: Int.MAX_VALUE }
-            val tracks = runCatching { repository.playable(results) }.getOrDefault(emptyList())
-            val start = tracks.indexOfFirst { it.ratingKey == key }.coerceAtLeast(0)
-            playback.play(tracks, start)
+            val rank = shown.withIndex().associate { (i, k) -> k to i }
+            val known = trackResults.filter { it.ratingKey in rank }.sortedBy { rank.getValue(it.ratingKey) }
+            val fromServer = if (online.value) runCatching { repository.playable(known) }.getOrDefault(emptyList()) else emptyList()
+            val tracks = fromServer.ifEmpty {
+                val mode = settings.loudness.first()
+                downloadedRows().filter { it.ratingKey in rank }.sortedBy { rank.getValue(it.ratingKey) }.map { it.toPlayable(mode) }
+            }
+            if (tracks.isNotEmpty()) playback.play(tracks, tracks.indexOfFirst { it.ratingKey == key }.coerceAtLeast(0))
         }
     }
 
@@ -211,18 +276,24 @@ class SearchViewModel @Inject constructor(
             runCatching { searchHome.refreshRecent() }
             runCatching { searchHome.refreshClassics() }
             runCatching { genres.refresh() }
+            runCatching { server.value = repository.endpoint() }
+            runCatching { playlists.value = repository.playlists() }
         } finally {
             refreshing.value = false
         }
     }
 
     private suspend fun downloadedTracks(albumKey: String): List<PlayableTrack> {
-        val serverId = runCatching { repository.currentServerId() }.getOrNull() ?: return emptyList()
         val mode = settings.loudness.first()
-        return downloads.observe(serverId).first()
-            .filter { it.albumKey == albumKey && it.isPlayableOffline() }
+        return downloadedRows()
+            .filter { it.albumKey == albumKey }
             .sortedWith(compareBy({ it.discNumber ?: 0 }, { it.trackNumber ?: 0 }))
             .map { it.toPlayable(mode) }
+    }
+
+    private suspend fun downloadedRows(): List<DownloadEntity> {
+        val serverId = runCatching { repository.currentServerId() }.getOrNull() ?: return emptyList()
+        return downloads.observe(serverId).first().filter { it.isPlayableOffline() }
     }
 
     private suspend fun homeUi(
@@ -261,27 +332,11 @@ class SearchViewModel @Inject constructor(
         return TileUi(album.key, album.title, album.artist, local ?: remote)
     }
 
-    private suspend fun search(query: String): SearchResults {
-        val section = repository.currentMusicSection() ?: return SearchResults(emptyList(), emptyList(), emptyList())
-        val server = repository.endpoint()
-        val hubs = repository.search(section.key, query)
-        fun items(type: String) = hubs.filter { it.type == type }.flatMap { it.metadata }
-        fun tiles(type: String, subtitle: (PlexMetadata) -> String?) = items(type).map {
-            TileUi(it.ratingKey, it.title, subtitle(it), repository.artworkUrl(server, it.thumb, TILE_ART_PX))
-        }
-        trackResults = items("track")
-        return SearchResults(
-            artists = tiles("artist") { null },
-            albums = tiles("album") { it.parentTitle },
-            tracks = trackResults.map {
-                it.toTrackUi(null, listOfNotNull(it.trackArtist, it.parentTitle).joinToString(" · "))
-            },
-        )
-    }
+    private class Library(val index: SearchIndex = SearchIndex(), val covers: Map<String, String?> = emptyMap())
 
     private companion object {
         const val MIN_QUERY_LENGTH = 2
-        const val DEBOUNCE_MS = 350L
+        const val DEBOUNCE_MS = 300L
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

@@ -14,12 +14,11 @@ data class AccentTones(
     val onPrimaryContainer: Long,
 )
 
-/**
- * The accent colour of the app: buttons, switches, section titles, the progress bar.
- * [AMBER] is the label of the record, the brand's default. The light tones stay readable on
- * the cream background (WCAG AA), the dark tones on vinyl black.
- */
 enum class ThemeAccent(val light: AccentTones, val dark: AccentTones) {
+    NEUTRAL(
+        light = AccentTones(0xFF1C1917, 0xFFFAFAF9, 0xFFF5F5F4, 0xFF1C1917),
+        dark = AccentTones(0xFFE7E5E4, 0xFF1C1917, 0xFF292524, 0xFFFAFAF9),
+    ),
     AMBER(
         light = AccentTones(0xFF8A5100, 0xFFFFFFFF, 0xFFFFDDB3, 0xFF2C1600),
         dark = AccentTones(0xFFE8A33D, 0xFF2C1600, 0xFF6A3D00, 0xFFFFDDB3),
@@ -52,8 +51,7 @@ enum class ThemeAccent(val light: AccentTones, val dark: AccentTones) {
 /** Everything the theme page chooses, read once by the app's theme. */
 data class ThemePreferences(
     val mode: ThemeMode = ThemeMode.SYSTEM,
-    val accent: ThemeAccent = ThemeAccent.AMBER,
-    /** Black instead of vinyl black in dark: saves battery on OLED screens. */
+    val accent: ThemeAccent = ThemeAccent.NEUTRAL,
     val pureBlack: Boolean = false,
     /** Material You, Android 12 and later. Overrides [accent]. */
     val wallpaperColors: Boolean = false,

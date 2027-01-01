@@ -15,24 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +51,11 @@ import ovh.battistella.sillon.desktop.ui.components.TrackRow
 import ovh.battistella.sillon.desktop.ui.components.TrackUi
 import ovh.battistella.sillon.desktop.ui.components.Wear
 import ovh.battistella.sillon.desktop.ui.components.formatDuration
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @Composable
 fun SectionGridScreen(app: AppState, entry: StackEntry, artists: Boolean) {
@@ -140,19 +130,19 @@ fun ArtistScreen(app: AppState, entry: StackEntry, key: String) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(ui.name, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(strings.albumCount(ui.albums.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = model::playRadio, enabled = !startingRadio) {
+                    Button(onClick = model::playRadio, enabled = !startingRadio, variant = ButtonVariant.OUTLINE) {
                         if (startingRadio) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spinner(Modifier.size(16.dp))
                         } else {
-                            Icon(Icons.Filled.Radio, null, Modifier.size(18.dp))
+                            Icon(Lucide.Radio, null, Modifier.size(16.dp))
                         }
                         Spacer(Modifier.width(8.dp))
                         Text(strings.artistRadio)
                     }
                     val hidden = HiddenArtists.matches(ui.name, hiddenArtists)
                     if (ui.name.isNotBlank()) {
-                        TextButton(onClick = { model.setHidden(ui.name, !hidden) }) {
-                            Icon(if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff, null, Modifier.size(18.dp))
+                        Button(onClick = { model.setHidden(ui.name, !hidden) }, variant = ButtonVariant.GHOST) {
+                            Icon(if (hidden) Lucide.Eye else Lucide.EyeOff, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(if (hidden) strings.artistUnhide else strings.artistHide)
                         }
@@ -237,7 +227,6 @@ fun CollectionScreen(app: AppState, entry: StackEntry, kind: CollectionKind, key
                                 ui.artist,
                                 Modifier.then(if (artistKey != null) Modifier.clickable { app.open(Screen.Artist(artistKey)) } else Modifier),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                         val total = ui.tracks.sumOf { it.durationMs ?: 0 }
@@ -249,12 +238,12 @@ fun CollectionScreen(app: AppState, entry: StackEntry, kind: CollectionKind, key
                         Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(onClick = { model.play(null, playOrder) }, enabled = ui.tracks.isNotEmpty()) {
-                                Icon(Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
+                                Icon(Lucide.Play, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(strings.play)
                             }
-                            OutlinedButton(onClick = model::shuffle, enabled = ui.tracks.isNotEmpty()) {
-                                Icon(Icons.Filled.Shuffle, null, Modifier.size(18.dp))
+                            Button(onClick = model::shuffle, enabled = ui.tracks.isNotEmpty(), variant = ButtonVariant.OUTLINE) {
+                                Icon(Lucide.Shuffle, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(strings.shuffle)
                             }
@@ -262,7 +251,7 @@ fun CollectionScreen(app: AppState, entry: StackEntry, kind: CollectionKind, key
                             if (kind == CollectionKind.PLAYLIST) {
                                 Tooltip(strings.playlistDelete) {
                                     IconButton(onClick = { deletingPlaylist = true }) {
-                                        Icon(Icons.Filled.DeleteOutline, strings.playlistDelete)
+                                        Icon(Lucide.Trash2, strings.playlistDelete)
                                     }
                                 }
                             }
@@ -308,30 +297,30 @@ private fun DownloadButton(status: DownloadStatus, onDownload: () -> Unit, onRem
     val strings = LocalStrings.current
     when {
         status.total == 0 -> Unit
-        status.isComplete -> OutlinedButton(onClick = onRemove) {
-            Icon(Icons.Filled.DownloadDone, null, Modifier.size(18.dp))
+        status.isComplete -> Button(onClick = onRemove, variant = ButtonVariant.OUTLINE) {
+            Icon(Lucide.CircleCheck, null, Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(strings.downloadDone)
         }
-        status.isDownloading -> OutlinedButton(onClick = onRemove) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        status.isDownloading -> Button(onClick = onRemove, variant = ButtonVariant.OUTLINE) {
+            Spinner(Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(strings.downloadProgress(status.done, status.total))
         }
-        status.failed > 0 -> OutlinedButton(onClick = onDownload) {
-            Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
+        status.failed > 0 -> Button(onClick = onDownload, variant = ButtonVariant.OUTLINE) {
+            Icon(Lucide.Download, null, Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Text(strings.downloadFailed(status.failed))
         }
         else -> {
-            OutlinedButton(onClick = onDownload) {
-                Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
+            Button(onClick = onDownload, variant = ButtonVariant.OUTLINE) {
+                Icon(Lucide.Download, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(strings.download)
             }
             if (status.isStarted) {
                 Tooltip(strings.downloadRemove) {
-                    IconButton(onClick = onRemove) { Icon(Icons.Filled.Delete, strings.downloadRemove) }
+                    IconButton(onClick = onRemove) { Icon(Lucide.Trash2, strings.downloadRemove) }
                 }
             }
         }

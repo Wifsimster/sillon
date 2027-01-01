@@ -11,20 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -46,6 +34,14 @@ import ovh.battistella.sillon.R
 import ovh.battistella.sillon.ui.components.Artwork
 import ovh.battistella.sillon.ui.components.Load
 import ovh.battistella.sillon.ui.components.Message
+import ovh.battistella.sillon.ui.kit.Checkbox
+import ovh.battistella.sillon.ui.kit.DropdownMenu
+import ovh.battistella.sillon.ui.kit.DropdownMenuItem
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Progress
+import ovh.battistella.sillon.ui.kit.Spinner
 import ovh.battistella.sillon.ui.screens.library.ShareCardAction
 import ovh.battistella.sillon.ui.screens.library.TrackCollectionScreen
 import ovh.battistella.sillon.ui.screens.library.shareSource
@@ -71,22 +67,23 @@ fun DownloadsScreen(
                 title = { Text(stringResource(R.string.library_downloads)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        Icon(Lucide.ArrowLeft, stringResource(R.string.action_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
+                        Icon(Lucide.EllipsisVertical, contentDescription = stringResource(R.string.action_more))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.downloads_wifi_only)) },
-                            leadingIcon = { Checkbox(checked = wifiOnly, onCheckedChange = null) },
+                            stringResource(R.string.downloads_wifi_only),
+                            media = { Checkbox(checked = wifiOnly) },
                             onClick = { viewModel.setWifiOnly(!wifiOnly) },
                         )
                         if (albums.orEmpty().any { it.status.failed > 0 }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.downloads_retry_failed)) },
+                                stringResource(R.string.downloads_retry_failed),
+                                icon = Lucide.RefreshCw,
                                 onClick = {
                                     menuOpen = false
                                     viewModel.retryFailed()
@@ -101,7 +98,7 @@ fun DownloadsScreen(
         val list = albums
         when {
             list == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                Spinner()
             }
             list.isEmpty() -> Message(stringResource(R.string.downloads_empty), Modifier.padding(padding))
             else -> LazyColumn(
@@ -120,10 +117,10 @@ fun DownloadsScreen(
                             Formatter.formatShortFileSize(context, album.sizeBytes),
                         )
                     }
-                    ListItem(
-                        leadingContent = { Artwork(album.artworkUri, Modifier.size(56.dp), cornerRadius = 6.dp) },
-                        headlineContent = { Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingContent = {
+                    Item(
+                        media = { Artwork(album.artworkUri, Modifier.size(56.dp), cornerRadius = 6.dp) },
+                        title = { Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        description = {
                             Column {
                                 Text(
                                     listOfNotNull(album.artist, summary).joinToString(" · "),
@@ -131,7 +128,7 @@ fun DownloadsScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (status.isDownloading) {
-                                    LinearProgressIndicator(
+                                    Progress(
                                         progress = { if (status.total > 0) status.done.toFloat() / status.total else 0f },
                                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                                     )
@@ -176,7 +173,7 @@ fun DownloadedAlbumScreen(
                 viewModel.remove()
                 onBack()
             }) {
-                Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.download_remove))
+                Icon(Lucide.Trash2, contentDescription = stringResource(R.string.download_remove))
             }
         },
     )

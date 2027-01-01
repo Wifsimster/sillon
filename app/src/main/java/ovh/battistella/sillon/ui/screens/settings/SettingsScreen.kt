@@ -1,43 +1,32 @@
 package ovh.battistella.sillon.ui.screens.settings
 
+import android.text.format.Formatter
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import android.text.format.Formatter
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.DownloadDone
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -50,6 +39,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -64,8 +54,17 @@ import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.data.settings.StreamQuality
 import ovh.battistella.sillon.data.settings.ThemePreferences
 import ovh.battistella.sillon.download.DownloadManager
+import ovh.battistella.sillon.ui.components.Group
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.Dialog
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.RadioItem
+import ovh.battistella.sillon.ui.kit.Separator
+import ovh.battistella.sillon.ui.kit.Switch
 import ovh.battistella.sillon.ui.screens.downloads.DownloadsTotal
-import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -153,7 +152,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        Icon(Lucide.ArrowLeft, stringResource(R.string.action_back))
                     }
                 },
             )
@@ -164,102 +163,105 @@ fun SettingsScreen(
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
         ) {
             // The downloads come first: they are also the way to the music when there is no connection.
-            item { SectionTitle(stringResource(R.string.library_downloads)) }
-            item { DownloadsEntry(downloadsTotal, onDownloads) }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.downloads_wifi_only)) },
-                    trailingContent = { Switch(checked = downloadWifiOnly, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(
-                        value = downloadWifiOnly,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setDownloadWifiOnly,
-                    ),
-                )
+                Group(stringResource(R.string.library_downloads)) {
+                    DownloadsEntry(downloadsTotal, onDownloads)
+                    Separator()
+                    Item(
+                        title = { Text(stringResource(R.string.downloads_wifi_only)) },
+                        actions = { Switch(checked = downloadWifiOnly, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(
+                            value = downloadWifiOnly,
+                            role = Role.Switch,
+                            onValueChange = viewModel::setDownloadWifiOnly,
+                        ),
+                    )
+                    Separator()
+                    listeningCache()
+                }
             }
-            item { listeningCache() }
-            item { HorizontalDivider() }
-            item { SectionTitle(stringResource(R.string.settings_playback)) }
-            item { QualityEntry(stringResource(R.string.settings_quality_wifi), wifiQuality, viewModel::setWifiQuality) }
-            item { QualityEntry(stringResource(R.string.settings_quality_mobile), mobileQuality, viewModel::setMobileQuality) }
             item {
-                ChoiceEntry(
-                    title = stringResource(R.string.settings_loudness),
-                    hint = stringResource(R.string.settings_loudness_hint),
-                    options = LoudnessMode.entries,
-                    selected = loudness,
-                    label = {
-                        stringResource(
-                            when (it) {
-                                LoudnessMode.OFF -> R.string.settings_loudness_off
-                                LoudnessMode.TRACK -> R.string.settings_loudness_track
-                                LoudnessMode.ALBUM -> R.string.settings_loudness_album
+                Group(stringResource(R.string.settings_playback)) {
+                    QualityEntry(stringResource(R.string.settings_quality_wifi), wifiQuality, viewModel::setWifiQuality)
+                    Separator()
+                    QualityEntry(stringResource(R.string.settings_quality_mobile), mobileQuality, viewModel::setMobileQuality)
+                    Separator()
+                    ChoiceEntry(
+                        title = stringResource(R.string.settings_loudness),
+                        hint = stringResource(R.string.settings_loudness_hint),
+                        options = LoudnessMode.entries,
+                        selected = loudness,
+                        label = {
+                            stringResource(
+                                when (it) {
+                                    LoudnessMode.OFF -> R.string.settings_loudness_off
+                                    LoudnessMode.TRACK -> R.string.settings_loudness_track
+                                    LoudnessMode.ALBUM -> R.string.settings_loudness_album
+                                },
+                            )
+                        },
+                        onSelect = viewModel::setLoudness,
+                    )
+                    Separator()
+                    Item(
+                        title = { Text(stringResource(R.string.settings_sides)) },
+                        description = { Text(stringResource(R.string.settings_sides_hint)) },
+                        actions = { Switch(checked = listenBySide, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(
+                            value = listenBySide,
+                            role = Role.Switch,
+                            onValueChange = viewModel::setListenBySide,
+                        ),
+                    )
+                    Separator()
+                    Item(
+                        title = { Text(stringResource(R.string.settings_skip_one_star)) },
+                        description = { Text(stringResource(R.string.settings_skip_one_star_hint)) },
+                        actions = { Switch(checked = skipOneStar, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(
+                            value = skipOneStar,
+                            role = Role.Switch,
+                            onValueChange = viewModel::setSkipOneStar,
+                        ),
+                    )
+                    Separator()
+                    Item(
+                        title = { Text(stringResource(R.string.settings_hidden_artists)) },
+                        description = {
+                            Text(
+                                stringResource(
+                                    if (hiddenArtists.isEmpty()) R.string.settings_hidden_artists_none else R.string.settings_hidden_artists_hint,
+                                ),
+                            )
+                        },
+                    )
+                    hiddenArtists.sortedBy { it.lowercase() }.forEach { name ->
+                        Item(
+                            title = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            actions = {
+                                Button(onClick = { viewModel.restoreArtist(name) }, variant = ButtonVariant.GHOST) {
+                                    Text(stringResource(R.string.settings_hidden_artist_restore))
+                                }
                             },
                         )
-                    },
-                    onSelect = viewModel::setLoudness,
-                )
+                    }
+                }
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_sides)) },
-                    supportingContent = { Text(stringResource(R.string.settings_sides_hint)) },
-                    trailingContent = { Switch(checked = listenBySide, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(
-                        value = listenBySide,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setListenBySide,
-                    ),
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_skip_one_star)) },
-                    supportingContent = { Text(stringResource(R.string.settings_skip_one_star_hint)) },
-                    trailingContent = { Switch(checked = skipOneStar, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(
-                        value = skipOneStar,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setSkipOneStar,
-                    ),
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_hidden_artists)) },
-                    supportingContent = {
-                        Text(
-                            stringResource(
-                                if (hiddenArtists.isEmpty()) R.string.settings_hidden_artists_none else R.string.settings_hidden_artists_hint,
-                            ),
-                        )
-                    },
-                )
-            }
-            items(hiddenArtists.sortedBy { it.lowercase() }, key = { "hidden-$it" }) { name ->
-                ListItem(
-                    headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingContent = {
-                        TextButton(onClick = { viewModel.restoreArtist(name) }) {
-                            Text(stringResource(R.string.settings_hidden_artist_restore))
-                        }
-                    },
-                )
-            }
-            item { HorizontalDivider() }
-            item { SectionTitle(stringResource(R.string.settings_appearance)) }
-            item { ThemeEntry(theme, onTheme) }
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_sleeve_wear)) },
-                    supportingContent = { Text(stringResource(R.string.settings_sleeve_wear_hint)) },
-                    trailingContent = { Switch(checked = sleeveWear, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(
-                        value = sleeveWear,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setSleeveWear,
-                    ),
-                )
+                Group(stringResource(R.string.settings_appearance)) {
+                    ThemeEntry(theme, onTheme)
+                    Separator()
+                    Item(
+                        title = { Text(stringResource(R.string.settings_sleeve_wear)) },
+                        description = { Text(stringResource(R.string.settings_sleeve_wear_hint)) },
+                        actions = { Switch(checked = sleeveWear, onCheckedChange = null) },
+                        modifier = Modifier.toggleable(
+                            value = sleeveWear,
+                            role = Role.Switch,
+                            onValueChange = viewModel::setSleeveWear,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -268,9 +270,9 @@ fun SettingsScreen(
 @Composable
 private fun DownloadsEntry(total: DownloadsTotal?, onClick: () -> Unit) {
     val context = LocalContext.current
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_downloads)) },
-        supportingContent = {
+    Item(
+        title = { Text(stringResource(R.string.settings_downloads)) },
+        description = {
             Text(
                 when {
                     total == null -> ""
@@ -284,8 +286,8 @@ private fun DownloadsEntry(total: DownloadsTotal?, onClick: () -> Unit) {
                 },
             )
         },
-        leadingContent = { Icon(Icons.Rounded.DownloadDone, contentDescription = null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+        media = { Icon(Lucide.CircleCheck, contentDescription = null) },
+        actions = { Icon(Lucide.ChevronRight, contentDescription = null) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }
@@ -298,24 +300,15 @@ private fun ThemeEntry(theme: ThemePreferences, onClick: () -> Unit) {
     } else {
         stringResource(theme.accent.label)
     }
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_theme)) },
-        supportingContent = { Text(stringResource(R.string.settings_theme_summary, mode, colours)) },
-        leadingContent = { Icon(Icons.Rounded.Palette, contentDescription = null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+    Item(
+        title = { Text(stringResource(R.string.settings_theme)) },
+        description = { Text(stringResource(R.string.settings_theme_summary, mode, colours)) },
+        media = { Icon(Lucide.Palette, contentDescription = null) },
+        actions = { Icon(Lucide.ChevronRight, contentDescription = null) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }
 
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
-    )
-}
 
 @Composable
 private fun <T> ChoiceEntry(
@@ -327,44 +320,38 @@ private fun <T> ChoiceEntry(
     hint: String? = null,
 ) {
     var choosing by remember { mutableStateOf(false) }
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(label(selected)) },
-        trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+    Item(
+        title = { Text(title) },
+        description = { Text(label(selected)) },
+        actions = { Icon(Lucide.ChevronRight, contentDescription = null) },
         modifier = Modifier.clickable(role = Role.Button) { choosing = true },
     )
     if (!choosing) return
-    AlertDialog(
-        onDismissRequest = { choosing = false },
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (hint != null) Text(hint, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium)
-                options.forEach { option ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(selected = option == selected, role = Role.RadioButton) {
-                                choosing = false
-                                onSelect(option)
-                            }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = option == selected, onClick = null)
-                        Text(
-                            label(option),
-                            Modifier.padding(start = 16.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+    Dialog(
+        title = title,
+        onDismiss = { choosing = false },
+        actions = { Button(onClick = { choosing = false }, variant = ButtonVariant.OUTLINE) { Text(stringResource(R.string.together_cancel)) } },
+    ) {
+        Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+            if (hint != null) Text(hint, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium)
+            options.forEach { option ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = option == selected, role = Role.RadioButton) {
+                            choosing = false
+                            onSelect(option)
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioItem(selected = option == selected)
+                    Text(label(option), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.together_cancel)) } },
-    )
+        }
+    }
 }
 
 @Composable

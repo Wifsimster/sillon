@@ -6,14 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,6 +23,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.ui.components.LoadContent
 import ovh.battistella.sillon.ui.components.Message
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,7 +41,7 @@ fun ServersScreen(viewModel: ServersViewModel = hiltViewModel()) {
                 actions = {
                     IconButton(onClick = viewModel::signOut) {
                         Icon(
-                            Icons.AutoMirrored.Rounded.Logout,
+                            Lucide.LogOut,
                             contentDescription = stringResource(R.string.action_sign_out),
                         )
                     }
@@ -71,9 +69,9 @@ fun ServersScreen(viewModel: ServersViewModel = hiltViewModel()) {
                 LazyColumn {
                     items(ui.servers, key = { it.clientIdentifier }) { server ->
                         val connecting = ui.connecting == server.name
-                        ListItem(
-                            headlineContent = { Text(server.name) },
-                            supportingContent = {
+                        Item(
+                            title = { Text(server.name) },
+                            description = {
                                 Text(
                                     when {
                                         connecting -> stringResource(R.string.servers_connecting, server.name)
@@ -82,9 +80,9 @@ fun ServersScreen(viewModel: ServersViewModel = hiltViewModel()) {
                                     },
                                 )
                             },
-                            leadingContent = { Icon(Icons.Rounded.Dns, contentDescription = null) },
-                            trailingContent = {
-                                if (connecting) CircularProgressIndicator(Modifier.size(24.dp))
+                            media = { Icon(Lucide.Server, contentDescription = null) },
+                            actions = {
+                                if (connecting) Spinner(Modifier.size(24.dp))
                             },
                             modifier = Modifier.clickable { viewModel.select(server) },
                         )

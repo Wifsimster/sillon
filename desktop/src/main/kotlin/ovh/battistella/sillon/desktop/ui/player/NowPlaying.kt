@@ -1,8 +1,5 @@
 package ovh.battistella.sillon.desktop.ui.player
 
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -13,6 +10,8 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,19 +26,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,16 +43,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
-import coil3.compose.LocalPlatformContext
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
@@ -78,6 +68,11 @@ import ovh.battistella.sillon.desktop.ui.Screen
 import ovh.battistella.sillon.desktop.ui.components.Cover
 import ovh.battistella.sillon.desktop.ui.components.Wear
 import ovh.battistella.sillon.playback.PlayableTrack
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @Composable
 private fun Byline(app: AppState, track: PlayableTrack, artistKey: String?) {
@@ -171,7 +166,7 @@ fun NowPlaying(app: AppState) {
         lyrics = runCatching { repository.lyrics(key) }.getOrDefault(emptyList())
     }
     val surface = MaterialTheme.colorScheme.surface
-    val wash by animateColorAsState((tint ?: surface).copy(alpha = 0.55f), tween(600))
+    val wash by animateColorAsState((tint ?: surface).copy(alpha = 0.35f), tween(600))
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(wash, surface)))) {
             // One top bar: collapse on the left, volume and queue on the right. It shares the content's
@@ -181,13 +176,13 @@ fun NowPlaying(app: AppState) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { app.playerOpen = false }) {
-                    Icon(Icons.Filled.KeyboardArrowDown, strings.playerClose)
+                    Icon(Lucide.ChevronDown, strings.playerClose)
                 }
                 DragArea(Modifier.weight(1f).height(48.dp)) { Spacer(Modifier.fillMaxSize()) }
                 if (track != null) {
                     if (!lyricsShown && !lyrics.isNullOrEmpty()) {
                         IconButton(onClick = { scope.launch { app.graph.prefs.setLyricsShown(true) } }) {
-                            Icon(Icons.Filled.Lyrics, strings.lyricsShow)
+                            Icon(Lucide.MicVocal, strings.lyricsShow)
                         }
                         Spacer(Modifier.width(8.dp))
                     }
@@ -208,7 +203,7 @@ fun NowPlaying(app: AppState) {
                     Cover(
                         track.artworkUrl,
                         Modifier.weight(1f, fill = false).widthIn(max = 440.dp).aspectRatio(1f, matchHeightConstraintsFirst = true),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(12.dp),
                         wear = Wear.of(wear, track.albumKey, intensity = 0.6f),
                     )
                     Spacer(Modifier.height(32.dp))
@@ -234,8 +229,7 @@ fun NowPlaying(app: AppState) {
                     }
                     Spacer(Modifier.height(24.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-                        val quiet = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-                        TextButton(
+                        Button(
                             onClick = {
                                 startingRadio = true
                                 scope.launch {
@@ -245,28 +239,28 @@ fun NowPlaying(app: AppState) {
                                 }
                             },
                             enabled = !startingRadio,
-                            colors = quiet,
+                            variant = ButtonVariant.OUTLINE,
                         ) {
                             if (startingRadio) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spinner(Modifier.size(16.dp))
                             } else {
-                                Icon(Icons.Filled.Radio, null, Modifier.size(18.dp))
+                                Icon(Lucide.Radio, null, Modifier.size(16.dp))
                             }
                             Spacer(Modifier.width(8.dp))
                             Text(strings.trackRadio, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         val artist = HiddenArtists.primary(track.artist)
                         if (artist != null) {
-                            TextButton(
+                            Button(
                                 onClick = {
                                     scope.launch {
                                         app.graph.settings.setArtistHidden(artist, true)
                                         playback.dropUpcoming { HiddenArtists.credits(it.artist, setOf(artist)) }
                                     }
                                 },
-                                colors = quiet,
+                                variant = ButtonVariant.OUTLINE,
                             ) {
-                                Icon(Icons.Filled.VisibilityOff, null, Modifier.size(18.dp))
+                                Icon(Lucide.EyeOff, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(strings.playerHideArtist(artist), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -279,7 +273,7 @@ fun NowPlaying(app: AppState) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(strings.lyrics, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             IconButton(onClick = { scope.launch { app.graph.prefs.setLyricsShown(false) } }) {
-                                Icon(Icons.Filled.Close, strings.lyricsHide)
+                                Icon(Lucide.X, strings.lyricsHide)
                             }
                         }
                         Spacer(Modifier.height(8.dp))
