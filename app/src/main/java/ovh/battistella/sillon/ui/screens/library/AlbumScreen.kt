@@ -1,13 +1,12 @@
 package ovh.battistella.sillon.ui.screens.library
 
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,25 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.DownloadDone
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -44,39 +27,46 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.draw.alpha
-import ovh.battistella.sillon.data.rating.RatingBook
-import ovh.battistella.sillon.data.rating.Stars
-import ovh.battistella.sillon.data.sort.TrackOrder
-import ovh.battistella.sillon.data.sort.sortedBy
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
-import ovh.battistella.sillon.ui.screens.queue.QueueMenuAction
-import ovh.battistella.sillon.ui.screens.queue.QueuePlace
-import ovh.battistella.sillon.ui.screens.queue.TrackQueueMenu
-import ovh.battistella.sillon.ui.screens.queue.rememberQueueTracks
+import ovh.battistella.sillon.data.rating.RatingBook
+import ovh.battistella.sillon.data.rating.Stars
+import ovh.battistella.sillon.data.sort.TrackOrder
+import ovh.battistella.sillon.data.sort.sortedBy
 import ovh.battistella.sillon.playback.Side
 import ovh.battistella.sillon.ui.components.Artwork
 import ovh.battistella.sillon.ui.components.IconTooltip
-import ovh.battistella.sillon.ui.components.TrackSortAction
 import ovh.battistella.sillon.ui.components.Load
 import ovh.battistella.sillon.ui.components.LoadContent
 import ovh.battistella.sillon.ui.components.PopularityBars
 import ovh.battistella.sillon.ui.components.RatingStars
 import ovh.battistella.sillon.ui.components.SleevedRecord
+import ovh.battistella.sillon.ui.components.TrackSortAction
 import ovh.battistella.sillon.ui.components.Wear
 import ovh.battistella.sillon.ui.components.formatDuration
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.ProgressRing
+import ovh.battistella.sillon.ui.kit.Toggle
 import ovh.battistella.sillon.ui.screens.player.rememberReducedMotion
+import ovh.battistella.sillon.ui.screens.queue.QueueMenuAction
+import ovh.battistella.sillon.ui.screens.queue.QueuePlace
+import ovh.battistella.sillon.ui.screens.queue.TrackQueueMenu
+import ovh.battistella.sillon.ui.screens.queue.rememberQueueTracks
 import ovh.battistella.sillon.ui.share.ShareCardSheet
 import ovh.battistella.sillon.ui.share.ShareSource
 
@@ -116,7 +106,7 @@ fun ShareCardAction(onClick: () -> Unit) {
     val label = stringResource(R.string.share_card)
     IconTooltip(label) {
         IconButton(onClick = onClick) {
-            Icon(Icons.Rounded.Share, contentDescription = label)
+            Icon(Lucide.Share2, contentDescription = label)
         }
     }
 }
@@ -175,16 +165,13 @@ fun TrackCollectionRoute(
 fun DownloadAction(status: DownloadStatus, onDownload: () -> Unit, onRemove: () -> Unit) {
     when {
         status.isDownloading -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { if (status.total > 0) status.done.toFloat() / status.total else 0f },
-                modifier = Modifier.size(24.dp),
-            )
+            ProgressRing(if (status.total > 0) status.done.toFloat() / status.total else 0f, Modifier.size(20.dp))
         }
         status.isComplete -> {
             val label = stringResource(R.string.download_remove)
             IconTooltip(label) {
                 IconButton(onClick = onRemove) {
-                    Icon(Icons.Rounded.DownloadDone, contentDescription = label, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Lucide.CircleCheck, contentDescription = label)
                 }
             }
         }
@@ -192,7 +179,7 @@ fun DownloadAction(status: DownloadStatus, onDownload: () -> Unit, onRemove: () 
             val label = stringResource(R.string.download)
             IconTooltip(label) {
                 IconButton(onClick = onDownload) {
-                    Icon(Icons.Rounded.Download, contentDescription = label)
+                    Icon(Lucide.Download, contentDescription = label)
                 }
             }
         }
@@ -242,7 +229,7 @@ fun TrackCollectionScreen(
                     val back = stringResource(R.string.action_back)
                     IconTooltip(back) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, back)
+                            Icon(Lucide.ArrowLeft, back)
                         }
                     }
                 },
@@ -319,19 +306,20 @@ fun TrackRow(
     val artist = track.artist
     val stars = track.stars
     val popularity = track.popularity
-    ListItem(
-        leadingContent = {
-            Text(
-                track.number?.toString().orEmpty(),
-                color = accent,
-                textAlign = TextAlign.End,
-                modifier = Modifier.widthIn(min = 24.dp),
-            )
+    Item(
+        media = {
+            if (playing) {
+                Box(Modifier.widthIn(min = 24.dp), contentAlignment = Alignment.CenterEnd) {
+                    Icon(Lucide.AudioLines, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                }
+            } else {
+                Text(track.number?.toString().orEmpty(), textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 24.dp))
+            }
         },
-        headlineContent = {
+        title = {
             Text(track.title, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        supportingContent = if (artist != null || stars != null) {
+        description = if (artist != null || stars != null) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (stars != null) {
@@ -343,7 +331,7 @@ fun TrackRow(
         } else {
             null
         },
-        trailingContent = {
+        actions = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 track.plays?.takeIf { it > 0 }?.let { PlayCount(it, Modifier.padding(end = 12.dp)) }
                 if (popularity != null) PopularityBars(popularity, Modifier.padding(end = 12.dp))
@@ -370,7 +358,7 @@ private fun PlayCount(plays: Int, modifier: Modifier = Modifier) {
     val label = pluralStringResource(R.plurals.track_plays, plays, plays)
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = label }, verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            Icons.Rounded.Headphones,
+            Lucide.Headphones,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(12.dp).padding(end = 2.dp),
@@ -381,18 +369,7 @@ private fun PlayCount(plays: Int, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ListenBySideChip(selected: Boolean, onChange: (Boolean) -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = { onChange(!selected) },
-        label = { Text(stringResource(R.string.settings_sides)) },
-        leadingIcon = {
-            Icon(
-                if (selected) Icons.Rounded.Check else Icons.Rounded.Album,
-                contentDescription = null,
-                Modifier.size(FilterChipDefaults.IconSize),
-            )
-        },
-    )
+    Toggle(selected, onChange, stringResource(R.string.settings_sides), icon = Lucide.Disc3)
 }
 
 @Composable
@@ -440,12 +417,12 @@ private fun AlbumHeader(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onPlay) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                Icon(Lucide.Play, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.album_play))
             }
-            OutlinedButton(onClick = onShuffle) {
-                Icon(Icons.Rounded.Shuffle, contentDescription = null)
+            Button(onClick = onShuffle, variant = ButtonVariant.OUTLINE) {
+                Icon(Lucide.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.album_shuffle))
             }

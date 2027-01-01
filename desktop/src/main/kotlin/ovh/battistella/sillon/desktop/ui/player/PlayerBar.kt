@@ -2,8 +2,6 @@ package ovh.battistella.sillon.desktop.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,26 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,9 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ovh.battistella.sillon.data.rating.JellyfinStars
 import ovh.battistella.sillon.data.rating.RatingSend
@@ -57,9 +38,16 @@ import ovh.battistella.sillon.desktop.player.EngineState
 import ovh.battistella.sillon.desktop.player.Playback
 import ovh.battistella.sillon.desktop.player.RepeatMode
 import ovh.battistella.sillon.desktop.ui.AppState
+import ovh.battistella.sillon.desktop.ui.Edge
 import ovh.battistella.sillon.desktop.ui.components.Cover
 import ovh.battistella.sillon.desktop.ui.components.formatDuration
+import ovh.battistella.sillon.desktop.ui.edge
 import ovh.battistella.sillon.playback.PlayableTrack
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Slider
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @Composable
 fun PlayerBar(app: AppState) {
@@ -67,13 +55,13 @@ fun PlayerBar(app: AppState) {
     val playback = app.graph.playback
     val state by playback.state.collectAsState()
     val track = state.current
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.fillMaxWidth().height(88.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).edge(Edge.TOP)) {
+        Row(Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(enabled = track != null) { app.playerOpen = !app.playerOpen }.padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(track?.artworkUrl, Modifier.size(60.dp), description = strings.playerOpen)
+                Cover(track?.artworkUrl, Modifier.size(52.dp), description = strings.playerOpen)
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(track?.title.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -100,15 +88,9 @@ fun PlayerBar(app: AppState) {
 @Composable
 fun VolumeAndQueue(app: AppState, state: EngineState) {
     val strings = LocalStrings.current
-    Icon(Icons.AutoMirrored.Filled.VolumeUp, strings.volume, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    SlimSlider(value = state.volume, onValueChange = { app.graph.playback.setVolume(it) }, modifier = Modifier.width(120.dp).padding(horizontal = 8.dp))
-    IconButton(onClick = { app.queueOpen = !app.queueOpen }) {
-        Icon(
-            Icons.AutoMirrored.Filled.QueueMusic,
-            strings.queue,
-            tint = if (app.queueOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    Icon(Lucide.Volume2, strings.volume, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Slider(value = state.volume, onValueChange = { app.graph.playback.setVolume(it) }, modifier = Modifier.width(120.dp).padding(horizontal = 8.dp))
+    IconButton(onClick = { app.queueOpen = !app.queueOpen }, pressed = app.queueOpen) { Icon(Lucide.ListMusic, strings.queue) }
 }
 
 fun byline(track: PlayableTrack): String =
@@ -119,25 +101,25 @@ fun Transport(playback: Playback, state: EngineState, large: Boolean = false) {
     val strings = LocalStrings.current
     val enabled = state.current != null
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (large) 12.dp else 4.dp)) {
-        IconButton(onClick = { playback.toggleShuffle() }, enabled = enabled) {
-            Icon(Icons.Filled.Shuffle, strings.shuffle, tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = { playback.toggleShuffle() }, enabled = enabled, pressed = state.shuffle) {
+            Icon(Lucide.Shuffle, strings.shuffle, Modifier.size(18.dp), tint = if (state.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = { playback.previous() }, enabled = enabled) { Icon(Icons.Filled.SkipPrevious, strings.previous) }
-        FilledIconButton(onClick = { playback.playPause() }, enabled = enabled, modifier = Modifier.size(if (large) 56.dp else 40.dp)) {
+        IconButton(onClick = { playback.previous() }, enabled = enabled) { Icon(Lucide.SkipBack, strings.previous) }
+        IconButton(onClick = { playback.playPause() }, enabled = enabled, modifier = Modifier.size(if (large) 56.dp else 40.dp), variant = ButtonVariant.DEFAULT, shape = CircleShape) {
             when {
-                state.buffering -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                state.playing -> Icon(Icons.Filled.Pause, strings.pause)
-                else -> Icon(Icons.Filled.PlayArrow, strings.play)
+                state.buffering -> Spinner(Modifier.size(20.dp))
+                state.playing -> Icon(Lucide.Pause, strings.pause)
+                else -> Icon(Lucide.Play, strings.play)
             }
         }
         IconButton(onClick = { playback.next() }, enabled = enabled && (state.index < state.queue.lastIndex || state.repeat == RepeatMode.ALL)) {
-            Icon(Icons.Filled.SkipNext, strings.next)
+            Icon(Lucide.SkipForward, strings.next)
         }
-        IconButton(onClick = { playback.cycleRepeat() }, enabled = enabled) {
+        IconButton(onClick = { playback.cycleRepeat() }, enabled = enabled, pressed = state.repeat != RepeatMode.OFF) {
             when (state.repeat) {
-                RepeatMode.OFF -> Icon(Icons.Filled.Repeat, strings.repeatOff, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                RepeatMode.ALL -> Icon(Icons.Filled.Repeat, strings.repeatAll, tint = MaterialTheme.colorScheme.primary)
-                RepeatMode.ONE -> Icon(Icons.Filled.RepeatOne, strings.repeatOne, tint = MaterialTheme.colorScheme.primary)
+                RepeatMode.OFF -> Icon(Lucide.Repeat, strings.repeatOff, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                RepeatMode.ALL -> Icon(Lucide.Repeat, strings.repeatAll, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                RepeatMode.ONE -> Icon(Lucide.Repeat1, strings.repeatOne, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -156,7 +138,7 @@ fun SeekBar(playback: Playback, state: EngineState, modifier: Modifier = Modifie
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SlimSlider(
+        Slider(
             value = fraction,
             onValueChange = { dragging = it },
             onValueChangeFinished = {
@@ -195,7 +177,7 @@ fun RatingStars(app: AppState, size: Dp) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (filled) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    if (filled) Lucide.StarFilled else Lucide.Star,
                     strings.rate(star),
                     Modifier.size(size),
                     tint = when {
@@ -209,40 +191,3 @@ fun RatingStars(app: AppState, size: Dp) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SlimSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    onValueChangeFinished: (() -> Unit)? = null,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        enabled = enabled,
-        onValueChangeFinished = onValueChangeFinished,
-        interactionSource = interaction,
-        thumb = { Box(Modifier.size(14.dp).background(color, CircleShape)) },
-        track = { sliderState ->
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                modifier = Modifier.height(4.dp),
-                enabled = enabled,
-                colors = SliderDefaults.colors(
-                    activeTrackColor = color,
-                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-                    disabledActiveTrackColor = color,
-                    disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                ),
-                drawStopIndicator = null,
-                thumbTrackGapSize = 0.dp,
-                trackInsideCornerSize = 0.dp,
-            )
-        },
-    )
-}

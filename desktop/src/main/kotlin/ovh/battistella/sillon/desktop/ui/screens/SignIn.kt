@@ -14,19 +14,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +37,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.awt.Desktop
+import java.net.URI
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -60,8 +53,12 @@ import ovh.battistella.sillon.data.repository.PlexRepository
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.ui.AppState
 import ovh.battistella.sillon.desktop.ui.components.SillonMark
-import java.awt.Desktop
-import java.net.URI
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Input
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 
 private enum class Provider { PLEX, JELLYFIN }
 
@@ -76,18 +73,18 @@ fun SignInScreen(app: AppState) {
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
-                Modifier.widthIn(max = 460.dp).padding(32.dp),
+                Modifier.widthIn(max = 420.dp).padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                SillonMark(Modifier.size(112.dp), groove = MaterialTheme.colorScheme.onSurface)
+                SillonMark(Modifier.size(72.dp), groove = MaterialTheme.colorScheme.onSurface)
                 when (provider) {
                     null -> {
-                        Text(strings.chooseTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                        Text(strings.chooseBody, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                        Text(strings.chooseTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                        Text(strings.chooseBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(8.dp))
                         Button(onClick = { provider = Provider.PLEX }, Modifier.fillMaxWidth()) { Text("Plex") }
-                        OutlinedButton(onClick = { provider = Provider.JELLYFIN }, Modifier.fillMaxWidth()) { Text("Jellyfin") }
+                        Button(onClick = { provider = Provider.JELLYFIN }, Modifier.fillMaxWidth(), variant = ButtonVariant.OUTLINE) { Text("Jellyfin") }
                     }
                     Provider.PLEX -> PlexSignIn(app.graph.repository) { provider = null }
                     Provider.JELLYFIN -> JellyfinSignIn(app.graph.repository) { provider = null }
@@ -154,12 +151,12 @@ private fun CopyableCode(code: String) {
         SelectionContainer {
             Text(code, style = MaterialTheme.typography.displaySmall.copy(letterSpacing = 6.sp))
         }
-        FilledTonalIconButton(onClick = {
+        IconButton(onClick = {
             clipboard.setText(AnnotatedString(code))
             copied = true
-        }) {
+        }, variant = ButtonVariant.SECONDARY) {
             Icon(
-                if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                if (copied) Lucide.Check else Lucide.Copy,
                 if (copied) strings.codeCopied else strings.codeCopy,
                 Modifier.size(20.dp),
             )
@@ -185,16 +182,16 @@ private fun PlexSignIn(repository: PlexRepository, onBack: () -> Unit) {
     val model = remember { PlexSignInModel(repository, scope) }
     LaunchedEffect(model) { model.start() }
     val state by model.state.collectAsState()
-    Text(strings.plexTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-    Text(strings.plexBody, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+    Text(strings.plexTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+    Text(strings.plexBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     when (val s = state) {
-        PlexSignInState.Loading -> CircularProgressIndicator()
+        PlexSignInState.Loading -> Spinner()
         is PlexSignInState.Waiting -> {
             Button(onClick = { openInBrowser(s.authUrl) }, Modifier.fillMaxWidth()) { Text(strings.plexOpenBrowser) }
             Text(strings.plexOrLink, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             CopyableCode(s.code)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spinner(Modifier.size(16.dp))
                 Text(strings.plexWaiting, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -207,7 +204,7 @@ private fun PlexSignIn(repository: PlexRepository, onBack: () -> Unit) {
             Button(onClick = model::start) { Text(strings.tryAgain) }
         }
     }
-    TextButton(onClick = onBack) { Text(strings.back) }
+    Button(onClick = onBack, variant = ButtonVariant.GHOST) { Text(strings.back) }
 }
 
 private enum class JellyfinError { SERVER_NOT_FOUND, WRONG_CREDENTIALS, QUICK_CONNECT_UNAVAILABLE, OTHER }
@@ -302,17 +299,16 @@ private fun JellyfinSignIn(repository: PlexRepository, onBack: () -> Unit) {
     var address by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Text(strings.jellyfinTitle, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+    Text(strings.jellyfinTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
     val server = state.server
     if (server == null) {
-        Text(strings.jellyfinBody, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        OutlinedTextField(
+        Text(strings.jellyfinBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Input(
             value = address,
             onValueChange = { address = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(strings.jellyfinAddress) },
-            placeholder = { Text(strings.jellyfinAddressHint) },
-            singleLine = true,
+            label = strings.jellyfinAddress,
+            placeholder = strings.jellyfinAddressHint,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { model.findServer(address) }),
         )
@@ -325,22 +321,20 @@ private fun JellyfinSignIn(repository: PlexRepository, onBack: () -> Unit) {
         if (code != null) {
             Text(strings.jellyfinQuickConnectBody, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             CopyableCode(code)
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spinner(Modifier.size(16.dp))
         } else {
-            OutlinedTextField(
+            Input(
                 value = username,
                 onValueChange = { username = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(strings.jellyfinUsername) },
-                singleLine = true,
+                label = strings.jellyfinUsername,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
-            OutlinedTextField(
+            Input(
                 value = password,
                 onValueChange = { password = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(strings.jellyfinPassword) },
-                singleLine = true,
+                label = strings.jellyfinPassword,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { model.signIn(username, password) }),
@@ -348,13 +342,13 @@ private fun JellyfinSignIn(repository: PlexRepository, onBack: () -> Unit) {
             Button(onClick = { model.signIn(username, password) }, Modifier.fillMaxWidth(), enabled = !state.busy && username.isNotBlank()) {
                 Text(strings.signIn)
             }
-            OutlinedButton(onClick = model::startQuickConnect, Modifier.fillMaxWidth(), enabled = !state.busy) {
+            Button(onClick = model::startQuickConnect, Modifier.fillMaxWidth(), enabled = !state.busy, variant = ButtonVariant.OUTLINE) {
                 Text(strings.jellyfinQuickConnect)
             }
         }
-        TextButton(onClick = model::changeServer) { Text(strings.jellyfinOtherServer) }
+        Button(onClick = model::changeServer, variant = ButtonVariant.GHOST) { Text(strings.jellyfinOtherServer) }
     }
-    if (state.busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    if (state.busy) Spinner(Modifier.size(24.dp))
     state.error?.let { error ->
         Text(
             when (error) {
@@ -367,5 +361,5 @@ private fun JellyfinSignIn(repository: PlexRepository, onBack: () -> Unit) {
             textAlign = TextAlign.Center,
         )
     }
-    TextButton(onClick = onBack) { Text(strings.back) }
+    Button(onClick = onBack, variant = ButtonVariant.GHOST) { Text(strings.back) }
 }

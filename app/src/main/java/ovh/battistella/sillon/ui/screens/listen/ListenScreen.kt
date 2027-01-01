@@ -1,38 +1,25 @@
 package ovh.battistella.sillon.ui.screens.listen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -43,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -52,6 +38,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.data.repository.NeverPlayedMode
 import ovh.battistella.sillon.data.repository.neverPlayedPercent
+import ovh.battistella.sillon.ui.kit.Alert
+import ovh.battistella.sillon.ui.kit.Card
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 import ovh.battistella.sillon.ui.screens.library.LibraryMenu
 import ovh.battistella.sillon.ui.screens.library.NeverPlayedNotice
 import ovh.battistella.sillon.ui.screens.library.NeverPlayedViewModel
@@ -96,21 +87,21 @@ fun ListenScreen(
                     TileState.READY -> if (isJellyfin) R.string.five_stars_jellyfin_hint else R.string.five_stars_hint
                 },
             ),
-            icon = Icons.Rounded.Star,
+            icon = Lucide.StarFilled,
             action = stringResource(R.string.five_stars_shuffle),
             onClick = viewModel::fiveStars,
             enabled = ListenTiles.enabled(fiveStarsState) && starting == null,
             loading = starting == ListenTile.FIVE_STARS,
             trailing = {
                 IconButton(onClick = onFiveStarsList, enabled = online) {
-                    Icon(Icons.AutoMirrored.Rounded.List, contentDescription = stringResource(R.string.listen_five_stars_list))
+                    Icon(Lucide.List, contentDescription = stringResource(R.string.listen_five_stars_list))
                 }
             },
         ),
         ListenTileUi(
             title = stringResource(R.string.listen_most_played),
             subtitle = stringResource(topSubtitle(mostPlayedState, R.string.listen_most_played_hint)),
-            icon = Icons.Rounded.Equalizer,
+            icon = Lucide.ChartNoAxesColumn,
             action = stringResource(R.string.listen_most_played_action),
             onClick = viewModel::mostPlayed,
             enabled = ListenTiles.enabled(mostPlayedState) && starting == null,
@@ -122,7 +113,7 @@ fun ListenScreen(
             ListenTileUi(
                 title = stringResource(R.string.listen_popular),
                 subtitle = stringResource(topSubtitle(popularState, R.string.listen_popular_hint)),
-                icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                icon = Lucide.TrendingUp,
                 action = stringResource(R.string.listen_popular_action),
                 onClick = viewModel::popular,
                 enabled = ListenTiles.enabled(popularState) && starting == null,
@@ -138,7 +129,7 @@ fun ListenScreen(
                     ?.let { stringResource(R.string.listen_never_played_share, it) }
                     ?: stringResource(R.string.never_played_hint)
             },
-            icon = Icons.Rounded.Explore,
+            icon = Lucide.Compass,
             action = stringResource(R.string.never_played_play),
             onClick = { neverPlayed.play(NeverPlayedMode.TRACKS) },
             enabled = ListenTiles.enabled(neverPlayedState) && neverStarting == null,
@@ -153,7 +144,7 @@ fun ListenScreen(
                     R.string.listen_never_played_albums_hint
                 },
             ),
-            icon = Icons.Rounded.Album,
+            icon = Lucide.Disc3,
             action = stringResource(R.string.never_played_albums_play),
             onClick = { neverPlayed.play(NeverPlayedMode.ALBUMS) },
             enabled = ListenTiles.enabled(neverPlayedState) && neverStarting == null,
@@ -250,44 +241,23 @@ private fun neverPlayedNoticeText(notice: NeverPlayedNotice): Int = when (notice
 
 @Composable
 private fun OfflineBanner(nothingDownloaded: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            stringResource(if (nothingDownloaded) R.string.listen_offline_nothing else R.string.listen_offline),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp),
-        )
-    }
+    Alert(
+        stringResource(if (nothingDownloaded) R.string.listen_offline_nothing else R.string.listen_offline),
+        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        icon = Lucide.CloudOff,
+    )
 }
 
 @Composable
 private fun ShuffleHero(subtitle: String, onClick: () -> Unit, enabled: Boolean, loading: Boolean) {
     val colors = MaterialTheme.colorScheme
     val lit = enabled || loading
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = if (lit) colors.surfaceContainerHigh else colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier
-                .clickable(
-                    enabled = enabled,
-                    onClickLabel = stringResource(R.string.listen_shuffle_action),
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Card(Modifier.fillMaxWidth(), onClick = onClick, enabled = enabled, onClickLabel = stringResource(R.string.listen_shuffle_action)) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 16.dp)) {
                 Text(
                     stringResource(R.string.listen_shuffle),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = colors.onSurface.dimmed(!lit),
                 )
                 Text(
@@ -298,17 +268,17 @@ private fun ShuffleHero(subtitle: String, onClick: () -> Unit, enabled: Boolean,
                 )
             }
             Box(
-                Modifier.size(56.dp).background(if (lit) colors.primary else colors.surfaceContainerHighest, CircleShape),
+                Modifier.size(48.dp).background(if (lit) colors.primary else colors.surfaceContainerHigh, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (loading) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = colors.onPrimary, strokeWidth = 2.dp)
+                    Spinner(Modifier.size(20.dp), color = colors.onPrimary)
                 } else {
                     Icon(
-                        Icons.Rounded.Shuffle,
+                        Lucide.Shuffle,
                         contentDescription = null,
                         tint = if (lit) colors.onPrimary else colors.onSurface.dimmed(true),
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -331,33 +301,24 @@ private class ListenTileUi(
 private fun ListenTileCard(tile: ListenTileUi, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val lit = tile.enabled || tile.loading
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (lit) colors.surfaceContainerHigh else colors.surfaceContainerLow,
-        modifier = modifier,
-    ) {
-        Box {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .clickable(enabled = tile.enabled, onClickLabel = tile.action, role = Role.Button, onClick = tile.onClick)
-                    .padding(16.dp),
-            ) {
+    Box(modifier) {
+        Card(Modifier.fillMaxSize(), onClick = tile.onClick, enabled = tile.enabled, onClickLabel = tile.action) {
+            Column(Modifier.padding(16.dp)) {
                 if (tile.loading) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    Spinner(Modifier.size(20.dp))
                 } else {
                     Icon(
                         tile.icon,
                         contentDescription = null,
-                        tint = if (lit) colors.primary else colors.onSurface.dimmed(true),
-                        modifier = Modifier.size(24.dp),
+                        tint = colors.onSurfaceVariant.dimmed(!lit),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Text(
                     tile.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     color = colors.onSurface.dimmed(!lit),
-                    modifier = Modifier.padding(top = 12.dp),
+                    modifier = Modifier.padding(top = 14.dp),
                 )
                 Text(
                     tile.subtitle,
@@ -366,8 +327,8 @@ private fun ListenTileCard(tile: ListenTileUi, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            tile.trailing?.let { trailing -> Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { trailing() } }
         }
+        tile.trailing?.let { trailing -> Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { trailing() } }
     }
 }
 

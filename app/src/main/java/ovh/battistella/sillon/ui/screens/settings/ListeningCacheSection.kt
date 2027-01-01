@@ -6,18 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -27,6 +23,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,7 +35,10 @@ import ovh.battistella.sillon.R
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.playback.cache.CacheLimit
 import ovh.battistella.sillon.playback.cache.ListeningCache
-import javax.inject.Inject
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.RadioItem
+import ovh.battistella.sillon.ui.kit.Switch
 
 data class CacheUsage(val usedBytes: Long, val freeBytes: Long)
 
@@ -90,10 +90,10 @@ fun ListeningCacheSection(viewModel: ListeningCacheViewModel = hiltViewModel()) 
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
 
     Column {
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_cache)) },
-            supportingContent = { Text(stringResource(R.string.settings_cache_hint)) },
-            trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+        Item(
+            title = { Text(stringResource(R.string.settings_cache)) },
+            description = { Text(stringResource(R.string.settings_cache_hint)) },
+            actions = { Switch(checked = enabled, onCheckedChange = null) },
             modifier = Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = viewModel::setEnabled),
         )
         if (!enabled) return@Column
@@ -123,14 +123,14 @@ fun ListeningCacheSection(viewModel: ListeningCacheViewModel = hiltViewModel()) 
             val selected = gb == sizeGb
             // Sizes the phone has no room for can't be picked; the current one stays shown as chosen.
             val fits = current == null || CacheLimit.fits(gb, current.usedBytes, current.freeBytes)
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_cache_size_gb, gb)) },
-                supportingContent = if (!fits) {
+            Item(
+                title = { Text(stringResource(R.string.settings_cache_size_gb, gb)) },
+                description = if (!fits) {
                     { Text(stringResource(R.string.settings_cache_size_no_room)) }
                 } else {
                     null
                 },
-                leadingContent = { RadioButton(selected = selected, onClick = null, enabled = fits || selected) },
+                media = { RadioItem(selected = selected, enabled = fits || selected) },
                 modifier = Modifier.selectable(
                     selected = selected,
                     enabled = fits || selected,
@@ -141,10 +141,9 @@ fun ListeningCacheSection(viewModel: ListeningCacheViewModel = hiltViewModel()) 
         }
         val empty = (current?.usedBytes ?: 0L) == 0L
         val dimmed = MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_cache_clear)) },
-            leadingContent = { Icon(Icons.Rounded.DeleteSweep, contentDescription = null) },
-            colors = if (empty) ListItemDefaults.colors(headlineColor = dimmed, leadingIconColor = dimmed) else ListItemDefaults.colors(),
+        Item(
+            title = { Text(stringResource(R.string.settings_cache_clear), color = if (empty) dimmed else Color.Unspecified) },
+            media = { Icon(Lucide.Trash2, contentDescription = null, tint = if (empty) dimmed else LocalContentColor.current) },
             modifier = Modifier.clickable(enabled = !empty, role = Role.Button, onClick = viewModel::clear),
         )
     }

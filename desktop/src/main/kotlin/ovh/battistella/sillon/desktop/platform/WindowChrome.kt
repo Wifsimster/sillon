@@ -9,7 +9,12 @@ internal interface Dwmapi : StdCallLibrary {
     fun DwmSetWindowAttribute(window: Pointer, attribute: Int, value: IntByReference, size: Int): Int
 }
 
+internal interface UserSettings : StdCallLibrary {
+    fun SystemParametersInfoW(action: Int, param: Int, value: IntByReference, flags: Int): Boolean
+}
+
 object WindowChrome {
+    private const val GET_CLIENT_AREA_ANIMATION = 0x1042
     private const val USE_IMMERSIVE_DARK_MODE = 20
     private const val BORDER_COLOR = 34
     private const val CAPTION_COLOR = 35
@@ -21,6 +26,14 @@ object WindowChrome {
 
     private val dwm: Dwmapi? by lazy {
         if (isWindows) runCatching { Native.load("dwmapi", Dwmapi::class.java) }.getOrNull() else null
+    }
+
+    fun animates(): Boolean {
+        if (!isWindows) return true
+        return runCatching {
+            val on = IntByReference(1)
+            !Native.load("user32", UserSettings::class.java).SystemParametersInfoW(GET_CLIENT_AREA_ANIMATION, 0, on, 0) || on.value != 0
+        }.getOrDefault(true)
     }
 
     fun colorRef(argb: Int): Int {

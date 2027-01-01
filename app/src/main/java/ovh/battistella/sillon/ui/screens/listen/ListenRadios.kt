@@ -1,6 +1,5 @@
 package ovh.battistella.sillon.ui.screens.listen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,32 +11,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,7 +43,10 @@ import ovh.battistella.sillon.data.network.NetworkMonitor
 import ovh.battistella.sillon.data.repository.PlexRepository
 import ovh.battistella.sillon.data.repository.Station
 import ovh.battistella.sillon.playback.PlaybackConnection
-import javax.inject.Inject
+import ovh.battistella.sillon.ui.kit.Card
+import ovh.battistella.sillon.ui.kit.GroupLabel
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 
 /**
  * The server's radios on Listen: Plex's mixes for you and library stations, Jellyfin's library
@@ -112,11 +106,7 @@ internal fun showRadios(stations: List<Station>, online: Boolean): Boolean = sta
 @Composable
 internal fun RadiosSection(stations: List<Station>, starting: String?, online: Boolean, onPlay: (Station) -> Unit) {
     Column {
-        Text(
-            stringResource(R.string.radios),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
-        )
+        GroupLabel(stringResource(R.string.radios), Modifier.padding(top = 8.dp, bottom = 10.dp))
         if (stations.isNotEmpty()) {
             Box(Modifier.bleedRow()) {
                 LazyRow(
@@ -147,42 +137,28 @@ internal fun RadiosSection(stations: List<Station>, starting: String?, online: B
 
 @Composable
 private fun RadioCard(title: String, enabled: Boolean, loading: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     val faded = !enabled && !loading
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = if (faded) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.width(148.dp),
+    Card(
+        Modifier.width(148.dp),
+        onClick = onClick,
+        enabled = enabled,
+        onClickLabel = stringResource(R.string.listen_radio_play),
+        shape = MaterialTheme.shapes.medium,
     ) {
-        CompositionLocalProvider(
-            LocalContentColor provides LocalContentColor.current.copy(alpha = if (faded) 0.6f else 1f),
-        ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .clickable(
-                        enabled = enabled,
-                        onClickLabel = stringResource(R.string.listen_radio_play),
-                        role = Role.Button,
-                        onClick = onClick,
-                    )
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                    if (loading) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(
-                            Icons.Rounded.Radio,
-                            contentDescription = null,
-                            tint = if (faded) LocalContentColor.current else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.fillMaxWidth().height(92.dp).padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            if (loading) {
+                Spinner(Modifier.size(20.dp))
+            } else {
+                Icon(Lucide.Radio, contentDescription = null, tint = colors.onSurfaceVariant.copy(alpha = if (faded) 0.6f else 1f), modifier = Modifier.size(20.dp))
             }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onSurface.copy(alpha = if (faded) 0.6f else 1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

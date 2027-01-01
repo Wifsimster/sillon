@@ -12,15 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,13 +35,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import ovh.battistella.sillon.desktop.i18n.LocalStrings
-import ovh.battistella.sillon.desktop.ui.theme.Brand
 import java.io.File
 import java.net.URI
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import ovh.battistella.sillon.desktop.i18n.LocalStrings
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.Dialog
+import ovh.battistella.sillon.ui.kit.Spinner
+import ovh.battistella.sillon.ui.theme.Brand
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
@@ -61,7 +59,7 @@ fun Throwable.toFailed(): Load.Failed = Load.Failed(message ?: javaClass.simpleN
 fun <T> LoadContent(load: Load<T>, onRetry: () -> Unit, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
     val strings = LocalStrings.current
     when (load) {
-        Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner() }
         is Load.Failed -> Message(strings.errorGeneric(load.message), modifier, action = strings.retry to onRetry)
         is Load.Ready -> content(load.value)
     }
@@ -79,48 +77,40 @@ fun Message(
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, Modifier.widthIn(max = 520.dp), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        Text(text, Modifier.widthIn(max = 520.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (action != null) Button(onClick = action.second) { Text(action.first) }
-        if (secondary != null) OutlinedButton(onClick = secondary.second) { Text(secondary.first) }
+        if (secondary != null) Button(onClick = secondary.second, variant = ButtonVariant.OUTLINE) { Text(secondary.first) }
     }
 }
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val strings = LocalStrings.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text, Modifier.widthIn(max = 420.dp)) },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) { Text(confirm) }
+    Dialog(
+        title = title,
+        onDismiss = onDismiss,
+        actions = {
+            Button(onClick = onDismiss, variant = ButtonVariant.OUTLINE) { Text(strings.cancel) }
+            Button(onClick = onConfirm, variant = ButtonVariant.DESTRUCTIVE) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancel) } },
-    )
+    ) { Text(text, Modifier.widthIn(max = 420.dp)) }
 }
 
 @Composable
 fun NoticeDialog(title: String, text: String, onDismiss: () -> Unit) {
     val strings = LocalStrings.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text, Modifier.widthIn(max = 420.dp)) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(strings.close) } },
-    )
+    Dialog(
+        title = title,
+        onDismiss = onDismiss,
+        actions = { Button(onClick = onDismiss, variant = ButtonVariant.OUTLINE) { Text(strings.close) } },
+    ) { Text(text, Modifier.widthIn(max = 420.dp)) }
 }
 
 @Composable
 fun Cover(
     url: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(10.dp),
+    shape: Shape = RoundedCornerShape(8.dp),
     description: String? = null,
     wear: Wear? = null,
 ) {
@@ -206,11 +196,11 @@ fun Tooltip(text: String?, modifier: Modifier = Modifier, content: @Composable (
             Surface(
                 shape = RoundedCornerShape(6.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
-                shadowElevation = 4.dp,
+                
             ) {
                 Text(
                     text,
-                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp).widthIn(max = 280.dp),
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp).widthIn(max = 280.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                 )

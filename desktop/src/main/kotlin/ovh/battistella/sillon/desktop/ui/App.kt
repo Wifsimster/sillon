@@ -1,11 +1,8 @@
 package ovh.battistella.sillon.desktop.ui
 
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,20 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,14 +25,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ovh.battistella.sillon.data.session.Session
@@ -54,10 +46,10 @@ import ovh.battistella.sillon.desktop.ui.components.SillonMark
 import ovh.battistella.sillon.desktop.ui.player.NowPlaying
 import ovh.battistella.sillon.desktop.ui.player.PlayerBar
 import ovh.battistella.sillon.desktop.ui.player.QueuePanel
+import ovh.battistella.sillon.desktop.ui.screens.ActivityScreen
 import ovh.battistella.sillon.desktop.ui.screens.ArtistScreen
 import ovh.battistella.sillon.desktop.ui.screens.CollectionKind
 import ovh.battistella.sillon.desktop.ui.screens.CollectionScreen
-import ovh.battistella.sillon.desktop.ui.screens.ActivityScreen
 import ovh.battistella.sillon.desktop.ui.screens.DownloadsScreen
 import ovh.battistella.sillon.desktop.ui.screens.GenreScreen
 import ovh.battistella.sillon.desktop.ui.screens.GenresScreen
@@ -68,32 +60,48 @@ import ovh.battistella.sillon.desktop.ui.screens.SectionGridScreen
 import ovh.battistella.sillon.desktop.ui.screens.ServersScreen
 import ovh.battistella.sillon.desktop.ui.screens.SettingsScreen
 import ovh.battistella.sillon.desktop.ui.screens.SignInScreen
+import ovh.battistella.sillon.desktop.ui.theme.Fraunces
+import ovh.battistella.sillon.ui.kit.Alert
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @Composable
 fun SillonApp(app: AppState) {
+    Box(Modifier.fillMaxSize()) {
+        Pages(app)
+        UpdateCurtain(app)
+    }
+}
+
+@Composable
+private fun Bare(app: AppState, page: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
+        Column {
+            TitleStrip()
+            page()
+        }
+        UpdateCard(app, Modifier.align(Alignment.BottomStart).padding(16.dp).width(240.dp))
+    }
+}
+
+@Composable
+private fun Pages(app: AppState) {
     val session by app.graph.repository.session.collectAsState(null)
     when (val s = session) {
         null -> Surface(Modifier.fillMaxSize()) {
             Column {
                 TitleStrip()
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner() }
             }
         }
         Session.SignedOut -> {
             LaunchedEffect(Unit) { app.clear() }
-            Column {
-                TitleStrip()
-                UpdateBanner(app)
-                SignInScreen(app)
-            }
+            Bare(app) { SignInScreen(app) }
         }
         is Session.NeedsServer -> {
             LaunchedEffect(Unit) { app.clear() }
-            Column {
-                TitleStrip()
-                UpdateBanner(app)
-                ServersScreen(app)
-            }
+            Bare(app) { ServersScreen(app) }
         }
         is Session.Ready -> key(s.server.machineId) {
             LaunchedEffect(Unit) {
@@ -115,15 +123,9 @@ private fun Shell(app: AppState) {
                 Sidebar(app)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     TitleStrip()
-                    UpdateBanner(app)
                     ResumedBanner(app)
                     unavailable?.let { reason ->
-                        Text(
-                            strings.audioUnavailable(reason),
-                            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Alert(strings.audioUnavailable(reason), BannerPadding, icon = Lucide.CircleAlert, destructive = true)
                     }
                     Row(Modifier.weight(1f)) {
                         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -141,30 +143,49 @@ private fun Shell(app: AppState) {
     }
 }
 
+internal val BannerPadding = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+
+internal enum class Edge { TOP, START, END }
+
+@Composable
+internal fun Modifier.edge(side: Edge): Modifier {
+    val color = MaterialTheme.colorScheme.outlineVariant
+    return drawBehind {
+        val line = 1.dp.toPx()
+        when (side) {
+            Edge.TOP -> drawRect(color, size = size.copy(height = line))
+            Edge.START -> drawRect(color, size = size.copy(width = line))
+            Edge.END -> drawRect(color, topLeft = Offset(size.width - line, 0f), size = size.copy(width = line))
+        }
+    }
+}
+
 @Composable
 private fun Sidebar(app: AppState) {
     val strings = LocalStrings.current
-    Column(Modifier.width(232.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp)) {
+    Column(Modifier.width(232.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow).edge(Edge.END).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         DragArea(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SillonMark(Modifier.size(36.dp), groove = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.width(8.dp))
-                Text("Sillon", style = MaterialTheme.typography.headlineSmall)
+                SillonMark(Modifier.size(30.dp), groove = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.width(10.dp))
+                Text("Sillon", style = MaterialTheme.typography.titleLarge.copy(fontFamily = Fraunces))
             }
         }
         Spacer(Modifier.height(8.dp))
-        NavItem(app, Screen.Listen, Icons.Filled.Headphones, strings.listen)
-        NavItem(app, Screen.Search, Icons.Filled.Search, strings.search)
-        NavLabel(strings.library)
-        NavItem(app, Screen.Artists, Icons.Filled.Person, strings.artists)
-        NavItem(app, Screen.Albums, Icons.Filled.Album, strings.albums)
-        NavItem(app, Screen.Playlists, Icons.AutoMirrored.Filled.QueueMusic, strings.playlists)
-        NavItem(app, Screen.Genres, Icons.Filled.Category, strings.genres)
-        NavItem(app, Screen.Downloads, Icons.Filled.Download, strings.downloads)
-        val activity by produceState(false) { value = runCatching { app.graph.repository.activityAllowed() }.getOrDefault(false) }
-        if (activity) NavItem(app, Screen.Activity, Icons.Filled.Sensors, strings.activity)
-        Spacer(Modifier.weight(1f))
-        NavItem(app, Screen.Settings, Icons.Filled.Settings, strings.settings)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            NavItem(app, Screen.Listen, Lucide.Headphones, strings.listen)
+            NavItem(app, Screen.Search, Lucide.Search, strings.search)
+            NavLabel(strings.library)
+            NavItem(app, Screen.Artists, Lucide.User, strings.artists)
+            NavItem(app, Screen.Albums, Lucide.Disc3, strings.albums)
+            NavItem(app, Screen.Playlists, Lucide.ListMusic, strings.playlists)
+            NavItem(app, Screen.Genres, Lucide.Tags, strings.genres)
+            NavItem(app, Screen.Downloads, Lucide.Download, strings.downloads)
+            val activity by produceState(false) { value = runCatching { app.graph.repository.activityAllowed() }.getOrDefault(false) }
+            if (activity) NavItem(app, Screen.Activity, Lucide.Activity, strings.activity)
+        }
+        UpdateCard(app, Modifier.padding(vertical = 8.dp))
+        NavItem(app, Screen.Settings, Lucide.Settings, strings.settings)
     }
 }
 
@@ -172,8 +193,8 @@ private fun Sidebar(app: AppState) {
 private fun NavLabel(text: String) {
     Text(
         text,
-        Modifier.padding(start = 12.dp, top = 20.dp, bottom = 6.dp).semantics { heading() },
-        style = MaterialTheme.typography.labelMedium,
+        Modifier.padding(start = 10.dp, top = 20.dp, bottom = 6.dp).semantics { heading() },
+        style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -184,14 +205,14 @@ private fun NavItem(app: AppState, screen: Screen, icon: ImageVector, label: Str
     Row(
         Modifier.fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f) else Color.Transparent)
             .selectable(selected = selected, role = Role.Tab) { app.reset(screen) }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(icon, null, Modifier.size(22.dp), tint = if (selected) MaterialTheme.colorScheme.primary else quiet)
-        Spacer(Modifier.width(12.dp))
+        Icon(icon, null, Modifier.size(18.dp), tint = if (selected) MaterialTheme.colorScheme.primary else quiet)
+        Spacer(Modifier.width(10.dp))
         Text(label, style = MaterialTheme.typography.titleSmall, color = if (selected) MaterialTheme.colorScheme.onSurface else quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -204,7 +225,7 @@ private fun Content(app: AppState) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (app.stack.size > 1) {
-                IconButton(onClick = { app.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.back) }
+                IconButton(onClick = { app.back() }) { Icon(Lucide.ArrowLeft, strings.back) }
             } else {
                 Spacer(Modifier.width(12.dp))
             }

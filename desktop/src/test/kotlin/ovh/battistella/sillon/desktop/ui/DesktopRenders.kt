@@ -1,11 +1,32 @@
 package ovh.battistella.sillon.desktop.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import java.awt.Color
+import java.awt.GradientPaint
+import java.awt.image.BufferedImage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import javax.imageio.ImageIO
+import javax.sound.sampled.AudioFileFormat
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioInputStream
+import javax.sound.sampled.AudioSystem
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -21,6 +42,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import ovh.battistella.sillon.data.plex.ServerEndpoint
 import ovh.battistella.sillon.data.plex.ServerKind
+import ovh.battistella.sillon.data.search.SearchKind
 import ovh.battistella.sillon.data.session.SelectedServer
 import ovh.battistella.sillon.data.session.SessionStore
 import ovh.battistella.sillon.desktop.AppGraph
@@ -29,19 +51,13 @@ import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.platform.DesktopStorage
 import ovh.battistella.sillon.desktop.player.Mpv
 import ovh.battistella.sillon.desktop.player.PlayerEngine
+import ovh.battistella.sillon.desktop.ui.screens.SearchModel
+import ovh.battistella.sillon.desktop.ui.theme.Fraunces
 import ovh.battistella.sillon.desktop.ui.theme.SillonTheme
+import ovh.battistella.sillon.desktop.update.Release
+import ovh.battistella.sillon.desktop.update.UpdateState
 import ovh.battistella.sillon.playback.PlayableTrack
-import java.awt.Color
-import java.awt.GradientPaint
-import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import javax.imageio.ImageIO
-import javax.sound.sampled.AudioFileFormat
-import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioInputStream
-import javax.sound.sampled.AudioSystem
+import ovh.battistella.sillon.ui.kit.StartupFrame
 
 class DesktopRenders {
     @get:Rule val folder = TemporaryFolder()
@@ -111,6 +127,13 @@ class DesktopRenders {
             save("album")
             app.reset(Screen.Search)
             save("search")
+            val search = app.current!!.model("search") { scope -> SearchModel(graph, scope) }
+            search.setQuery("arti")
+            save("search-results")
+            search.setFilter(SearchKind.ALBUM)
+            save("search-albums")
+            search.setQuery("xyzzy")
+            save("search-nothing")
             app.reset(Screen.Genres)
             save("genres")
             app.reset(Screen.Settings)
@@ -120,6 +143,40 @@ class DesktopRenders {
             app.queueOpen = false
             app.playerOpen = true
             save("player")
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `renders the opening and the update`() {
+        val release = Release("1.50.0", "", "https://example.invalid/1.50.0", null, null, 0)
+        val notices = listOf(
+            UpdateState.Downloading(release, 0.42f, quiet = false),
+            UpdateState.Ready(release, File("x")),
+            UpdateState.Failed(release),
+            UpdateState.NotInstalled("1.50.0", ""),
+            UpdateState.Idle,
+        ).mapNotNull { updateNotice(it, release, restartFailed = false, FrenchStrings) }
+        listOf(true, false).forEach { dark ->
+            val name = if (dark) "dark" else "light"
+            still("update-card-$name", 280, 760, dark) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    notices.forEach { UpdateNoticeCard(it, {}, {}, {}, {}) }
+                }
+            }
+            still("update-curtain-$name", 640, 400, dark) { UpdateCurtainFrame("1.50.0", { 40f }) }
+            listOf(0f, 0.3f, 0.6f, 1f).forEachIndexed { i, at -> still("startup-$i-$name", 640, 480, dark) { StartupFrame({ at }, Fraunces) } }
+        }
+    }
+
+    private fun still(name: String, width: Int, height: Int, dark: Boolean, content: @Composable () -> Unit) {
+        val scene = ImageComposeScene(width, height, Density(1f)) {
+            CompositionLocalProvider(LocalStrings provides FrenchStrings) { SillonTheme(darkTheme = dark) { Surface { content() } } }
+        }
+        try {
+            scene.render(0)
+            File(out, "$name.png").writeBytes(scene.render(1_000_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes)
         } finally {
             scene.close()
         }
@@ -137,6 +194,7 @@ class DesktopRenders {
                     items("""{"Id": "music", "Name": "Musique", "Type": "CollectionFolder", "CollectionType": "music"}""")
                 path.endsWith("/Artists/AlbumArtists") -> items(*(0 until 8).map(::artist).toTypedArray())
                 path.contains("/Items/album-") -> MockResponse().setBody(album(path.substringAfterLast('-').toInt()))
+                url.queryParameter("searchTerm") != null -> if (url.queryParameter("searchTerm") == "xyzzy") items() else items(artist(0), album(2), *(0 until 6).map(::track).toTypedArray())
                 path.endsWith("/Items") && types.contains("Playlist") -> items(playlist(0), playlist(1))
                 path.endsWith("/Items") && types.contains("MusicAlbum") -> items(*(0 until 18).map(::album).toTypedArray())
                 path.endsWith("/Items") -> items(*(0 until 10).map(::track).toTypedArray())
@@ -153,6 +211,7 @@ class DesktopRenders {
 
         private fun album(n: Int) =
             """{"Id": "album-$n", "Name": "${ALBUMS[n % ALBUMS.size]}", "Type": "MusicAlbum", "AlbumArtist": "Artiste ${n % 5 + 1}",
+               "AlbumArtists": [{"Id": "artist-${n % 5}", "Name": "Artiste ${n % 5 + 1}"}],
                "ProductionYear": ${1971 + n * 3}, "Genres": ["${GENRES[n % GENRES.size]}"], "ImageTags": {"Primary": "a"}}"""
 
         private fun track(n: Int) =

@@ -1,6 +1,7 @@
 package ovh.battistella.sillon.ui.screens.queue
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,17 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SwipeToDismissBox
@@ -64,6 +56,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.ui.components.Artwork
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
 
 const val DRAG_HANDLE_TAG = "queue-drag-handle"
 
@@ -75,6 +69,8 @@ fun QueueSheet(onDismiss: () -> Unit, viewModel: QueueViewModel = hiltViewModel(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         QueueSheetContent(state, actions = viewModel)
     }
@@ -222,7 +218,7 @@ private fun SectionHeader(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
@@ -244,20 +240,16 @@ private fun CurrentRow(row: QueueRow) {
     Column(
         Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
     ) {
-        ListItem(
-            overlineContent = { Text(nowPlaying) },
-            headlineContent = { Text(titleOf(row.item), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            supportingContent = row.item.artist?.let { artist -> @Composable { Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-            leadingContent = { Artwork(row.item.artworkUri, Modifier.size(48.dp), cornerRadius = 8.dp) },
-            colors = ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                headlineColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                supportingColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                overlineColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
+        Item(
+            overline = { Text(nowPlaying) },
+            title = { Text(titleOf(row.item), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            description = row.item.artist?.let { artist -> @Composable { Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+            media = { Artwork(row.item.artworkUri, Modifier.size(48.dp), cornerRadius = 6.dp) },
+            actions = { Icon(Lucide.AudioLines, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
             modifier = Modifier.semantics(mergeDescendants = true) {},
         )
         row.sideBreak?.let { SideBreakRow(it) }
@@ -284,22 +276,21 @@ private fun UpNextRow(
     // copy that stays from inheriting the dismissed one.
     key(row.item.index) {
         Removable(enabled = editable, onRemove = { remove() }) {
-            ListItem(
-                headlineContent = { Text(titleOf(row.item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                supportingContent = row.item.artist?.let { artist -> @Composable { Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                leadingContent = { Artwork(row.item.artworkUri, Modifier.size(40.dp), cornerRadius = 6.dp) },
-                trailingContent = dragHandle?.let { handle ->
+            Item(
+                title = { Text(titleOf(row.item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                description = row.item.artist?.let { artist -> @Composable { Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                media = { Artwork(row.item.artworkUri, Modifier.size(40.dp), cornerRadius = 6.dp) },
+                actions = dragHandle?.let { handle ->
                     @Composable {
                         // TalkBack moves tracks with the Move up / Move down actions.
                         Icon(
-                            Icons.Rounded.DragHandle,
+                            Lucide.GripVertical,
                             contentDescription = null,
                             modifier = handle.testTag(DRAG_HANDLE_TAG).size(48.dp).padding(12.dp),
                         )
                     }
                 },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                modifier = if (editable) {
+                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(if (editable) {
                     Modifier
                         .clickable(onClickLabel = jumpLabel, onClick = onJump)
                         .semantics {
@@ -311,7 +302,7 @@ private fun UpNextRow(
                         }
                 } else {
                     Modifier.semantics(mergeDescendants = true) { stateDescription = readOnly }
-                },
+                }),
             )
         }
     }
@@ -336,7 +327,7 @@ private fun Removable(enabled: Boolean, onRemove: () -> Unit, content: @Composab
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                Icon(Lucide.Trash2, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
             }
         },
     ) { content() }
@@ -352,11 +343,11 @@ private fun SideBreakRow(side: SideBreak) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Rounded.Album, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Icon(Lucide.Disc3, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             stringResource(R.string.queue_side_end, side.ended, side.next),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -371,7 +362,7 @@ private fun RadioContinues() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Icons.Rounded.Radio, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Lucide.Radio, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             stringResource(R.string.queue_radio_continues),
             style = MaterialTheme.typography.bodyMedium,
@@ -397,23 +388,19 @@ private fun PlayedHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
         Text(
             pluralStringResource(R.plurals.queue_played, count, count),
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+        Icon(if (expanded) Lucide.ChevronUp else Lucide.ChevronDown, contentDescription = null)
     }
 }
 
 @Composable
 private fun PlayedRow(row: QueueRow, enabled: Boolean, onJump: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(titleOf(row.item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = row.item.artist?.let { artist -> @Composable { Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        leadingContent = { Artwork(row.item.artworkUri, Modifier.size(40.dp), cornerRadius = 6.dp) },
-        colors = ListItemDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            headlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
+    Item(
+        title = { Text(titleOf(row.item), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        description = row.item.artist?.let { artist -> @Composable { Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        media = { Artwork(row.item.artworkUri, Modifier.size(40.dp), cornerRadius = 6.dp) },
         modifier = if (enabled) {
             Modifier.clickable(onClickLabel = stringResource(R.string.queue_jump), onClick = onJump)
         } else {

@@ -12,15 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -45,6 +38,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.ui.components.Artwork
 import ovh.battistella.sillon.ui.components.Message
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 import ovh.battistella.sillon.ui.screens.library.TileGrid
 import ovh.battistella.sillon.ui.screens.library.TileUi
 
@@ -91,7 +88,7 @@ fun GenrePage(
                 title = { Text(ui.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        Icon(Lucide.ArrowLeft, stringResource(R.string.action_back))
                     }
                 },
             )
@@ -99,7 +96,7 @@ fun GenrePage(
     ) { padding ->
         when {
             ui.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                Spinner()
             }
             !ui.found || ui.albums.isEmpty() -> Message(stringResource(R.string.genre_missing), Modifier.padding(padding))
             else -> TileGrid(
@@ -145,7 +142,7 @@ fun GenreList(ui: GenreListUi, onGenre: (String) -> Unit, onBack: () -> Unit, co
                 title = { Text(stringResource(R.string.search_genres_all)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        Icon(Lucide.ArrowLeft, stringResource(R.string.action_back))
                     }
                 },
             )
@@ -153,7 +150,7 @@ fun GenreList(ui: GenreListUi, onGenre: (String) -> Unit, onBack: () -> Unit, co
     ) { padding ->
         when {
             ui.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                Spinner()
             }
             ui.genres.isEmpty() -> Message(
                 stringResource(if (ui.online) R.string.genre_missing else R.string.genres_offline_none),
@@ -178,12 +175,11 @@ private fun ShuffleButton(shuffling: Boolean, onShuffle: () -> Unit) {
         onClick = onShuffle,
         enabled = !shuffling,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
     ) {
         if (shuffling) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spinner(Modifier.size(16.dp))
         } else {
-            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
         }
         Text(stringResource(R.string.genre_shuffle), modifier = Modifier.padding(start = 8.dp))
     }

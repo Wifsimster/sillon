@@ -13,21 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -37,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +38,14 @@ import ovh.battistella.sillon.data.activity.ActiveListen
 import ovh.battistella.sillon.data.activity.ActivityState
 import ovh.battistella.sillon.data.activity.ListenState
 import ovh.battistella.sillon.ui.components.Artwork
+import ovh.battistella.sillon.ui.kit.Card
+import ovh.battistella.sillon.ui.kit.GroupLabel
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Progress
+import ovh.battistella.sillon.ui.kit.Spinner
+import ovh.battistella.sillon.ui.kit.Switch
 
 @Composable
 fun ActivityScreen(
@@ -90,7 +86,7 @@ fun ActivityContent(
                 title = { Text(stringResource(R.string.activity_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        Icon(Lucide.ArrowLeft, stringResource(R.string.action_back))
                     }
                 },
             )
@@ -102,39 +98,31 @@ fun ActivityContent(
         ) {
             if (state == ActivityState.NotAllowed) {
                 item {
-                    ListItem(
-                        leadingContent = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-                        headlineContent = { Text(stringResource(R.string.activity_not_allowed_title)) },
-                        supportingContent = { Text(stringResource(R.string.activity_not_allowed_body)) },
+                    Item(
+                        media = { Icon(Lucide.Lock, contentDescription = null) },
+                        title = { Text(stringResource(R.string.activity_not_allowed_title)) },
+                        description = { Text(stringResource(R.string.activity_not_allowed_body)) },
                     )
                 }
                 return@LazyColumn
             }
             item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.activity_notify)) },
-                    supportingContent = { Text(stringResource(R.string.activity_notify_hint)) },
-                    trailingContent = { Switch(checked = notify, onCheckedChange = null) },
+                Card(Modifier.fillMaxWidth().padding(16.dp)) { Item(
+                    title = { Text(stringResource(R.string.activity_notify)) },
+                    description = { Text(stringResource(R.string.activity_notify_hint)) },
+                    actions = { Switch(checked = notify, onCheckedChange = null) },
                     modifier = Modifier.toggleable(value = notify, role = Role.Switch, onValueChange = onNotify),
-                )
+                ) }
             }
-            item { HorizontalDivider() }
             item {
-                Text(
-                    stringResource(R.string.activity_now),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-                        .semantics { heading() },
-                )
+                GroupLabel(stringResource(R.string.activity_now), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
             when (state) {
-                ActivityState.Loading -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                ActivityState.Loading -> item { Spinner(Modifier.padding(16.dp)) }
                 ActivityState.Unreachable -> item {
-                    ListItem(
-                        leadingContent = { Icon(Icons.Rounded.CloudOff, contentDescription = null) },
-                        headlineContent = { Text(stringResource(R.string.activity_offline)) },
+                    Item(
+                        media = { Icon(Lucide.CloudOff, contentDescription = null) },
+                        title = { Text(stringResource(R.string.activity_offline)) },
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -161,17 +149,17 @@ private fun ListenRow(listen: ActiveListen) {
     val user = listen.user.ifBlank { stringResource(R.string.activity_user_unknown) }
     val who = if (listen.mine) stringResource(R.string.activity_you, user) else user
     val paused = listen.state == ListenState.PAUSED
-    ListItem(
-        leadingContent = { Artwork(listen.artwork, Modifier.size(56.dp)) },
-        overlineContent = {
+    Item(
+        media = { Artwork(listen.artwork, Modifier.size(56.dp)) },
+        overline = {
             Text(
                 listOf(who, listen.device).filter { it.isNotBlank() }.joinToString(" · "),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        headlineContent = { Text(listen.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
+        title = { Text(listen.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        description = {
             Column {
                 val details = listOfNotNull(
                     listen.subtitle,
@@ -179,16 +167,15 @@ private fun ListenRow(listen: ActiveListen) {
                 ).joinToString(" · ")
                 if (details.isNotEmpty()) Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (listen.durationMs > 0) {
-                    LinearProgressIndicator(
+                    Progress(
                         progress = { listen.progress },
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        drawStopIndicator = {},
                     )
                 }
             }
         },
-        trailingContent = if (paused) {
-            { Icon(Icons.Rounded.Pause, contentDescription = stringResource(R.string.activity_paused)) }
+        actions = if (paused) {
+            { Icon(Lucide.Pause, contentDescription = stringResource(R.string.activity_paused)) }
         } else {
             null
         },

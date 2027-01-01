@@ -159,6 +159,7 @@ class PlexRepository @Inject constructor(
         fiveStarsCache.clear()
         ratings.clear()
         listeningCache.clear(sweepAgain = true)
+        settings.forgetSearches()
     }
 
     /** Leaving a server leaves its music behind: the listening cache is emptied too. */

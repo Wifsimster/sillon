@@ -64,7 +64,7 @@ class SettingsStore @Inject constructor(
     val theme: Flow<ThemePreferences> = prefs.data.map { prefs ->
         ThemePreferences(
             mode = ThemeMode.entries.firstOrNull { it.name == prefs[THEME_MODE] } ?: ThemeMode.SYSTEM,
-            accent = ThemeAccent.entries.firstOrNull { it.name == prefs[THEME_ACCENT] } ?: ThemeAccent.AMBER,
+            accent = ThemeAccent.entries.firstOrNull { it.name == prefs[THEME_ACCENT] } ?: ThemeAccent.NEUTRAL,
             pureBlack = prefs[PURE_BLACK] ?: false,
             wallpaperColors = prefs[WALLPAPER_COLORS] ?: false,
         )
@@ -133,6 +133,25 @@ class SettingsStore @Inject constructor(
         }
     }
 
+    val searchHistory: Flow<List<String>> = prefs.data.map { it[SEARCH_HISTORY].orEmpty().lines().filter(String::isNotEmpty) }
+
+    suspend fun rememberSearch(query: String) {
+        val said = query.replace('\n', ' ').trim()
+        if (said.isEmpty()) return
+        editSearches { past -> (listOf(said) + past.filterNot { it.equals(said, ignoreCase = true) }).take(SEARCHES_KEPT) }
+    }
+
+    suspend fun forgetSearch(query: String) = editSearches { past -> past - query }
+
+    suspend fun forgetSearches() = editSearches { emptyList() }
+
+    private suspend fun editSearches(change: (List<String>) -> List<String>) {
+        prefs.edit { values ->
+            val next = change(values[SEARCH_HISTORY].orEmpty().lines().filter(String::isNotEmpty))
+            if (next.isEmpty()) values.remove(SEARCH_HISTORY) else values[SEARCH_HISTORY] = next.joinToString("\n")
+        }
+    }
+
     private fun String?.toQuality(default: StreamQuality) =
         StreamQuality.entries.firstOrNull { it.name == this } ?: default
 
@@ -154,6 +173,8 @@ class SettingsStore @Inject constructor(
         val LISTENING_CACHE = booleanPreferencesKey("listening_cache")
         val LISTENING_CACHE_GB = intPreferencesKey("listening_cache_gb")
         val SKIP_ONE_STAR = booleanPreferencesKey("skip_one_star")
+        val SEARCH_HISTORY = stringPreferencesKey("search_history")
+        const val SEARCHES_KEPT = 8
         val HIDDEN_ARTISTS = stringSetPreferencesKey("hidden_artists")
     }
 }

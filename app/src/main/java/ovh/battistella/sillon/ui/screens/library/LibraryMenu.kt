@@ -1,26 +1,22 @@
 package ovh.battistella.sillon.ui.screens.library
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +29,11 @@ import ovh.battistella.sillon.activity.ServerActivityWatch
 import ovh.battistella.sillon.data.network.NetworkMonitor
 import ovh.battistella.sillon.data.plex.PlexDirectory
 import ovh.battistella.sillon.data.repository.PlexRepository
-import javax.inject.Inject
+import ovh.battistella.sillon.ui.kit.DropdownMenu
+import ovh.battistella.sillon.ui.kit.DropdownMenuItem
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Separator
 
 data class LibraryMenuUi(val sections: List<PlexDirectory> = emptyList(), val currentKey: String? = null)
 
@@ -105,28 +105,27 @@ fun LibraryMenu(
     var open by remember { mutableStateOf(false) }
 
     IconButton(onClick = { open = true }) {
-        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
+        Icon(Lucide.EllipsisVertical, contentDescription = stringResource(R.string.action_more))
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         if (state.sections.size > 1) {
             state.sections.forEach { section ->
                 DropdownMenuItem(
-                    text = { Text(section.title) },
-                    leadingIcon = {
-                        if (section.key == state.currentKey) Icon(Icons.Rounded.Check, contentDescription = null)
-                    },
+                    section.title,
+                    trailing = if (section.key == state.currentKey) Lucide.Check else null,
                     onClick = {
                         open = false
                         onSelect(section.key)
                     },
                 )
             }
-            HorizontalDivider()
+            Separator(Modifier.padding(vertical = 4.dp))
         }
         if (together) {
             val openTogether = LocalOpenTogether.current
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.together_open)) },
+                stringResource(R.string.together_open),
+                icon = Lucide.Users,
                 onClick = {
                     open = false
                     openTogether()
@@ -136,7 +135,8 @@ fun LibraryMenu(
         if (activity) {
             val openActivity = LocalOpenActivity.current
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.activity_open)) },
+                stringResource(R.string.activity_open),
+                icon = Lucide.Activity,
                 onClick = {
                     open = false
                     openActivity()
@@ -145,21 +145,24 @@ fun LibraryMenu(
         }
         val openSettings = LocalOpenSettings.current
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.settings)) },
+            stringResource(R.string.settings),
+                icon = Lucide.Settings,
             onClick = {
                 open = false
                 openSettings()
             },
         )
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.action_change_server)) },
+            stringResource(R.string.action_change_server),
+                icon = Lucide.Server,
             onClick = {
                 open = false
                 onChangeServer()
             },
         )
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.action_sign_out)) },
+            stringResource(R.string.action_sign_out),
+                icon = Lucide.LogOut,
             onClick = {
                 open = false
                 onSignOut()

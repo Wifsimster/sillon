@@ -17,8 +17,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,6 +30,7 @@ import ovh.battistella.sillon.data.home.SearchHomeRepository
 import ovh.battistella.sillon.data.network.NetworkMonitor
 import ovh.battistella.sillon.data.plex.PlexMetadata
 import ovh.battistella.sillon.data.repository.PlexRepository
+import ovh.battistella.sillon.data.search.SearchPage
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.data.wear.SleeveWearRepository
 import ovh.battistella.sillon.download.DownloadManager
@@ -81,16 +82,18 @@ class SearchAlbumPlayTest {
     fun `typing on while a search runs shows no error`() = runTest(dispatcher) {
         coEvery { repository.currentMusicSection() } coAnswers { awaitCancellation() }
         val model = model()
-        val shown = mutableListOf<SearchState>()
-        backgroundScope.launch { model.state.collect { shown += it } }
+        val shown = CopyOnWriteArrayList<SearchPage>()
+        backgroundScope.launch { model.page.collect { shown += it } }
 
         model.onQueryChange("syn")
         advanceTimeBy(1_000)
-        assertEquals(SearchState.Loading, model.state.value)
+        val deadline = System.nanoTime() + 5_000_000_000
+        while (!model.page.value.searching && System.nanoTime() < deadline) Thread.sleep(5)
+        assertTrue(model.page.value.searching)
         model.onQueryChange("synth")
         advanceTimeBy(1_000)
 
-        assertTrue("$shown", shown.none { it is SearchState.Failed })
+        assertTrue("$shown", shown.none { it.failure != null })
     }
 
     @Test

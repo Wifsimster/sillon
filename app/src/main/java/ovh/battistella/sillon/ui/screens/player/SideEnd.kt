@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import ovh.battistella.sillon.R
 import ovh.battistella.sillon.playback.SideEnd
 import ovh.battistella.sillon.ui.components.SillonMark
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.Lucide
 import ovh.battistella.sillon.ui.theme.Brand
 
 @Composable
@@ -95,7 +94,7 @@ fun SideEndPanel(end: SideEnd, onFlip: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Button(onClick = onFlip, modifier = Modifier.padding(top = 4.dp)) {
-            Icon(Icons.Rounded.Autorenew, contentDescription = null)
+            Icon(Lucide.RefreshCw, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.side_flip))
         }

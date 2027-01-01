@@ -8,21 +8,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.StarHalf
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import ovh.battistella.sillon.R
 import kotlin.math.ceil
 import kotlin.math.floor
+import ovh.battistella.sillon.R
+import ovh.battistella.sillon.ui.kit.Lucide
 
 @Composable
 fun PopularityBars(popularity: Float, modifier: Modifier = Modifier) {
@@ -53,9 +51,9 @@ fun RatingStars(stars: Float, modifier: Modifier = Modifier) {
     val tint = MaterialTheme.colorScheme.primary
     val label = stringResource(R.string.track_rating, stars)
     Row(modifier.semantics { contentDescription = label }, verticalAlignment = Alignment.CenterVertically) {
-        repeat(full) { Icon(Icons.Rounded.Star, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp)) }
+        repeat(full) { Icon(Lucide.StarFilled, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp)) }
         if (half) {
-            Icon(Icons.Rounded.StarHalf, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+            Icon(Lucide.StarHalf, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
         }
     }
 }

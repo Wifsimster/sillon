@@ -1,9 +1,10 @@
 package ovh.battistella.sillon.desktop.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import java.util.Locale
+import ovh.battistella.sillon.data.search.SearchKind
 import ovh.battistella.sillon.data.settings.ThemeAccent
 import ovh.battistella.sillon.desktop.ui.screens.ShelfKind
-import java.util.Locale
 
 interface Strings {
     val listen: String
@@ -73,6 +74,15 @@ interface Strings {
     val searchHint: String
     val searchClear: String
     fun searchNoResults(query: String): String
+    val searchNoResultsHint: String
+    val searchAll: String
+    val searchTop: String
+    val searchShowAll: String
+    val searchPartial: String
+    val searchHistory: String
+    val searchHistoryClear: String
+    fun searchHistoryForget(query: String): String
+    fun searchKind(kind: SearchKind): String
     val searchRecent: String
     val searchStart: String
     fun shelfTitle(kind: ShelfKind, label: String?): String
@@ -213,7 +223,6 @@ interface Strings {
     val discordWaiting: String
     val discordPlaying: String
     val discordPaused: String
-    val settingsUpdates: String
     val settingsAutoUpdate: String
     val settingsAutoUpdateHint: String
     val updateCheckNow: String
@@ -223,7 +232,13 @@ interface Strings {
     fun updateReady(version: String): String
     fun updateNotInstalled(version: String): String
     fun updateAvailable(version: String): String
-    fun updateDownloading(version: String, percent: Int): String
+    fun updateDownloading(percent: Int): String
+    fun updateVersion(version: String): String
+    val updateReadyTitle: String
+    val updateInstalledHint: String
+    val updateOpenPageShort: String
+    fun updateRestarting(version: String): String
+    val updateRestartingHint: String
     fun updateFailed(version: String): String
     val updateInstall: String
     val updateLater: String
@@ -317,9 +332,24 @@ object EnglishStrings : Strings {
     override fun trackCount(count: Int) = if (count == 1) "1 track" else "$count tracks"
     override fun albumCount(count: Int) = if (count == 1) "1 album" else "$count albums"
 
-    override val searchHint = "Artists, albums, tracks"
+    override val searchHint = "Artists, albums, tracks, playlists, genres"
     override val searchClear = "Clear"
     override fun searchNoResults(query: String) = "Nothing found for “$query”."
+    override val searchNoResultsHint = "Check the spelling, or try with fewer words."
+    override val searchAll = "All"
+    override val searchTop = "Top result"
+    override val searchShowAll = "Show all"
+    override val searchPartial = "The server didn't answer: only the library Sillon already knows is searched."
+    override val searchHistory = "Recent searches"
+    override val searchHistoryClear = "Clear"
+    override fun searchHistoryForget(query: String) = "Forget “$query”"
+    override fun searchKind(kind: SearchKind) = when (kind) {
+        SearchKind.ARTIST -> "Artist"
+        SearchKind.ALBUM -> "Album"
+        SearchKind.TRACK -> "Track"
+        SearchKind.PLAYLIST -> "Playlist"
+        SearchKind.GENRE -> "Genre"
+    }
     override val searchRecent = "Recently played"
     override val searchStart = "Search your library as you type."
     override fun shelfTitle(kind: ShelfKind, label: String?) = when (kind) {
@@ -466,6 +496,7 @@ object EnglishStrings : Strings {
     override val settingsThemePureBlack = "Pure black"
     override val settingsThemePureBlackHint = "In dark, true black instead of vinyl black"
     override fun accentName(accent: ThemeAccent) = when (accent) {
+        ThemeAccent.NEUTRAL -> "Graphite"
         ThemeAccent.AMBER -> "Amber"
         ThemeAccent.RUST -> "Rust"
         ThemeAccent.OLIVE -> "Olive"
@@ -487,17 +518,22 @@ object EnglishStrings : Strings {
     override val discordWaiting = "Waiting for Discord to open"
     override val discordPlaying = "Playing"
     override val discordPaused = "Paused"
-    override val settingsUpdates = "Updates"
     override val settingsAutoUpdate = "Update automatically"
     override val settingsAutoUpdateHint = "Sillon asks GitHub now and then whether a new version is out, downloads it, and installs it the next time it starts."
     override val updateCheckNow = "Check now"
     override val updateChecking = "Checking…"
     override val updateUpToDate = "Sillon is up to date."
     override val updateCheckFailed = "Couldn't check for updates. Try again later."
-    override fun updateReady(version: String) = "Sillon $version will be installed the next time Sillon starts."
+    override fun updateReady(version: String) = "Sillon $version installs when you restart, or the next time you open the app."
     override fun updateNotInstalled(version: String) = "Sillon $version could not be installed on its own."
     override fun updateAvailable(version: String) = "Sillon $version is out."
-    override fun updateDownloading(version: String, percent: Int) = "Downloading Sillon $version… $percent%"
+    override fun updateDownloading(percent: Int) = "Downloading… $percent%"
+    override fun updateVersion(version: String) = "Sillon $version"
+    override val updateReadyTitle = "Update ready"
+    override val updateInstalledHint = "You have the latest version."
+    override val updateOpenPageShort = "Download"
+    override fun updateRestarting(version: String) = "Updating to Sillon $version"
+    override val updateRestartingHint = "Sillon closes, then opens again by itself."
     override fun updateFailed(version: String) = "Sillon $version couldn't be downloaded."
     override val updateInstall = "Restart now"
     override val updateLater = "Later"
@@ -591,9 +627,24 @@ object FrenchStrings : Strings {
     override fun trackCount(count: Int) = if (count <= 1) "$count titre" else "$count titres"
     override fun albumCount(count: Int) = if (count <= 1) "$count album" else "$count albums"
 
-    override val searchHint = "Artistes, albums, titres"
+    override val searchHint = "Artistes, albums, titres, playlists, genres"
     override val searchClear = "Effacer"
     override fun searchNoResults(query: String) = "Rien trouvé pour « $query »."
+    override val searchNoResultsHint = "Vérifie l'orthographe, ou essaie avec moins de mots."
+    override val searchAll = "Tout"
+    override val searchTop = "Meilleur résultat"
+    override val searchShowAll = "Tout voir"
+    override val searchPartial = "Le serveur n'a pas répondu : la recherche se limite à la bibliothèque que Sillon connaît déjà."
+    override val searchHistory = "Recherches récentes"
+    override val searchHistoryClear = "Effacer"
+    override fun searchHistoryForget(query: String) = "Oublier « $query »"
+    override fun searchKind(kind: SearchKind) = when (kind) {
+        SearchKind.ARTIST -> "Artiste"
+        SearchKind.ALBUM -> "Album"
+        SearchKind.TRACK -> "Titre"
+        SearchKind.PLAYLIST -> "Playlist"
+        SearchKind.GENRE -> "Genre"
+    }
     override val searchRecent = "Écoutés récemment"
     override val searchStart = "Cherche dans ta bibliothèque au fil de la frappe."
     override fun shelfTitle(kind: ShelfKind, label: String?) = when (kind) {
@@ -740,6 +791,7 @@ object FrenchStrings : Strings {
     override val settingsThemePureBlack = "Noir pur"
     override val settingsThemePureBlackHint = "En sombre, du vrai noir plutôt que le noir vinyle"
     override fun accentName(accent: ThemeAccent) = when (accent) {
+        ThemeAccent.NEUTRAL -> "Graphite"
         ThemeAccent.AMBER -> "Ambre"
         ThemeAccent.RUST -> "Rouille"
         ThemeAccent.OLIVE -> "Olive"
@@ -761,17 +813,22 @@ object FrenchStrings : Strings {
     override val discordWaiting = "En attente de l'ouverture de Discord"
     override val discordPlaying = "En lecture"
     override val discordPaused = "En pause"
-    override val settingsUpdates = "Mises à jour"
     override val settingsAutoUpdate = "Mettre à jour automatiquement"
     override val settingsAutoUpdateHint = "Sillon demande de temps en temps à GitHub si une nouvelle version est sortie, la télécharge, et l'installe à son prochain démarrage."
     override val updateCheckNow = "Vérifier maintenant"
     override val updateChecking = "Vérification…"
     override val updateUpToDate = "Sillon est à jour."
     override val updateCheckFailed = "Impossible de vérifier les mises à jour. Réessaie plus tard."
-    override fun updateReady(version: String) = "Sillon $version sera installée au prochain démarrage de Sillon."
+    override fun updateReady(version: String) = "Sillon $version s'installe au redémarrage, ou à la prochaine ouverture."
     override fun updateNotInstalled(version: String) = "Sillon $version n'a pas pu s'installer toute seule."
     override fun updateAvailable(version: String) = "Sillon $version est sortie."
-    override fun updateDownloading(version: String, percent: Int) = "Téléchargement de Sillon $version… $percent %"
+    override fun updateDownloading(percent: Int) = "Téléchargement… $percent %"
+    override fun updateVersion(version: String) = "Sillon $version"
+    override val updateReadyTitle = "Mise à jour prête"
+    override val updateInstalledHint = "Tu as la dernière version."
+    override val updateOpenPageShort = "Télécharger"
+    override fun updateRestarting(version: String) = "Mise à jour vers Sillon $version"
+    override val updateRestartingHint = "Sillon se ferme, puis se rouvre tout seul."
     override fun updateFailed(version: String) = "Sillon $version n'a pas pu être téléchargée."
     override val updateInstall = "Redémarrer maintenant"
     override val updateLater = "Plus tard"

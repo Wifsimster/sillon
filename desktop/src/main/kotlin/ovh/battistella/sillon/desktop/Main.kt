@@ -1,6 +1,7 @@
 package ovh.battistella.sillon.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -9,24 +10,31 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import coil3.ImageLoader
-import kotlinx.coroutines.runBlocking
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import java.awt.Dimension
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.system.exitProcess
+import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.skia.Image
 import ovh.battistella.sillon.data.settings.ThemePreferences
@@ -36,24 +44,18 @@ import ovh.battistella.sillon.desktop.platform.DesktopPrefs
 import ovh.battistella.sillon.desktop.platform.DesktopStorage
 import ovh.battistella.sillon.desktop.platform.SingleInstance
 import ovh.battistella.sillon.desktop.platform.WindowChrome
-import ovh.battistella.sillon.desktop.platform.WindowsFrame
 import ovh.battistella.sillon.desktop.platform.WindowPlacement as SavedPlacement
+import ovh.battistella.sillon.desktop.platform.WindowsFrame
 import ovh.battistella.sillon.desktop.ui.LocalWindowFrame
 import ovh.battistella.sillon.desktop.ui.SillonApp
 import ovh.battistella.sillon.desktop.ui.WindowFrame
 import ovh.battistella.sillon.desktop.ui.handleShortcut
 import ovh.battistella.sillon.desktop.ui.rememberAppState
+import ovh.battistella.sillon.desktop.ui.theme.Fraunces
 import ovh.battistella.sillon.desktop.ui.theme.SillonTheme
 import ovh.battistella.sillon.desktop.update.UpdateInstaller
 import ovh.battistella.sillon.desktop.update.Versions
-import java.awt.Dimension
-import java.awt.GraphicsEnvironment
-import java.awt.Rectangle
-import java.awt.event.WindowAdapter
-import java.awt.event.WindowEvent
-import java.io.File
-import javax.imageio.ImageIO
-import kotlin.system.exitProcess
+import ovh.battistella.sillon.ui.kit.Startup
 
 fun main(args: Array<String>) {
     if (args.firstOrNull() == "--self-test") exitProcess(SelfTest.run(args.getOrNull(1)?.let(::File)))
@@ -160,7 +162,7 @@ fun main(args: Array<String>) {
                             WindowChrome.blend(window.windowHandle, background.toArgb(), dark)
                         }
                     }
-                    SillonApp(app)
+                    Startup(play = remember { WindowChrome.animates() }, name = Fraunces) { SillonApp(app) }
                 }
             }
         }

@@ -81,9 +81,9 @@ go, with no ads, no tracking and no subscription.
   offline with your downloads.
 - 🔒 **Private.** No account but your server's, no analytics, no ads. Your
   server token never leaves the app.
-- 🎨 **A look of its own.** Vinyl blacks, sleeve cream and label amber, titles in
-  Fraunces, and a player tinted by the cover playing. Make it yours in
-  Settings → Theme: light or dark, pure black, six accent colours or your
+- 🎨 **A look of its own.** Modern and sober: neutral surfaces, thin
+  borders, and a player tinted by the cover playing. Make it yours in
+  Settings → Theme: light or dark, pure black, seven accent colours or your
   wallpaper's (Material You). See [DESIGN.md](DESIGN.md).
 - 🌍 **Open source**, in English and French.
 
@@ -130,7 +130,7 @@ the queue where you stopped, and speaks English and French.
 It keeps itself up to date, without asking: now and then it asks GitHub
 whether a new release is out, downloads the installer in the background and
 checks it against the release's SHA-256. The update installs itself the next
-time Sillon starts (a progress bar, then the app), and that first start shows
+time Sillon starts, or right away with *Restart now*, and that first start offers
 what is new. That request to GitHub is the
 only one Sillon makes to anything but your server; *Settings → Updates* turns
 it off. The one exception is *Album covers on Discord*, off by default: it looks
@@ -138,7 +138,7 @@ up the album (artist and album names only) on Apple's iTunes, to show a public
 cover on Discord.
 
 Shortcuts: `Space` play or pause, `Ctrl` + `→` / `←` next or previous track,
-`Ctrl` + `F` search, `Esc` back.
+`Ctrl` + `K` or `Ctrl` + `F` search, `Esc` back.
 
 Not on Windows yet: Play on Sonos, Listen together, the mystery sleeve, share
 cards, listening by side and the listening cache.
@@ -173,7 +173,7 @@ cards, listening by side and the listening cache.
 
 One continuous groove spiralling to an amber label; vinyl black `#15120F`,
 groove `#2A241E`, sleeve cream `#F6EFE4`, label amber `#E8A33D` and rust
-`#C2552B`; Fraunces for titles, DM Sans for text. Logo files, the animated logo
+`#C2552B`; Fraunces for the name, DM Sans for the interface. Logo files, the animated logo
 (GIF and MP4, made with [Remotion](https://www.remotion.dev/) in
 [`brand/animation`](brand/animation)) and the rules are in [DESIGN.md](DESIGN.md).
 
@@ -191,7 +191,7 @@ Ideas and bug reports are welcome in the
 | Concern     | Choice |
 |-------------|--------|
 | Language    | Kotlin 2.0 |
-| UI          | Jetpack Compose + Material 3 |
+| UI          | Jetpack Compose, with [shadcn/ui](https://ui.shadcn.com)-style components (`ui-kit/`) over Material 3 |
 | Playback    | AndroidX **Media3** (ExoPlayer, HLS, MediaLibraryService for Android Auto) |
 | Server APIs | Plex and Jellyfin, over OkHttp + kotlinx.serialization |
 | Storage     | Room (downloads), DataStore (session and settings, excluded from backups) |
@@ -218,9 +218,15 @@ shared/src/main/kotlin/ovh/battistella/sillon/     Kotlin/JVM, no Android: used 
 ├─ data/local/       Downloaded tracks: the table and its queries
 ├─ data/rating/      Star ratings: the book, the store, sending them
 ├─ data/wear/        Sleeve wear: play counts per album, levels, cache
+├─ data/search/      Search engine over the known library, merged with the server's results
 ├─ data/activity/    Server activity: who plays what, the live feed, who was already announced
 ├─ data/repository/  PlexRepository: what the UI asks for, from Plex or Jellyfin
 └─ data/storage/, data/network/, playback/cache/   What each platform provides
+
+ui-kit/src/main/kotlin/ovh/battistella/sillon/ui/  Compose sources compiled into both apps
+├─ theme/            Colour, type and shape tokens
+├─ kit/              Components, Lucide icons, the opening animation
+└─ search/           Search results, filters, recent searches
 
 app/src/main/java/ovh/battistella/sillon/          Android
 ├─ data/             Room database, storage and network for Android, genres, search page

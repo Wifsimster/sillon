@@ -14,23 +14,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.SpeakerGroup
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -56,6 +47,13 @@ import ovh.battistella.sillon.sonos.Output
 import ovh.battistella.sillon.sonos.OutputNotice
 import ovh.battistella.sillon.sonos.SonosGrouping
 import ovh.battistella.sillon.sonos.SonosZone
+import ovh.battistella.sillon.ui.kit.Alert
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.Checkbox
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Separator
+import ovh.battistella.sillon.ui.kit.Spinner
 
 /** "Play on…": this phone, or one or more Sonos rooms found on the Wi-Fi, played together. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,6 +67,8 @@ fun OutputSheet(onDismiss: () -> Unit, viewModel: OutputViewModel = hiltViewMode
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         OutputSheetContent(
             output = output,
@@ -152,9 +152,9 @@ fun OutputSheetContent(
                     .heightIn(min = 48.dp),
             ) {
                 Icon(
-                    if (chosen.size > 1) Icons.Rounded.SpeakerGroup else Icons.Rounded.Speaker,
+                    Lucide.Speaker,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(pluralStringResource(R.plurals.output_play_rooms, chosen.size.coerceAtLeast(1), chosen.size.coerceAtLeast(1)))
@@ -170,7 +170,7 @@ fun OutputSheetContent(
         ) {
             when {
                 scanning -> {
-                    if (!reducedMotion) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    if (!reducedMotion) Spinner(Modifier.size(20.dp))
                     Text(stringResource(R.string.output_searching), style = MaterialTheme.typography.bodyMedium)
                 }
                 rooms.isEmpty() -> Text(
@@ -180,7 +180,7 @@ fun OutputSheetContent(
                 )
                 else -> Spacer(Modifier.weight(1f))
             }
-            if (!scanning) TextButton(onClick = onRescan) { Text(stringResource(R.string.output_rescan)) }
+            if (!scanning) Button(onClick = onRescan, variant = ButtonVariant.GHOST) { Text(stringResource(R.string.output_rescan)) }
         }
         block?.let {
             Text(
@@ -192,11 +192,11 @@ fun OutputSheetContent(
                     },
                 ),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             )
         }
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Separator(Modifier.padding(vertical = 8.dp))
         Text(
             stringResource(R.string.output_sonos_note),
             style = MaterialTheme.typography.bodySmall,
@@ -220,13 +220,13 @@ private fun PhoneRow(selected: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, tint = tint)
+        Icon(Lucide.Smartphone, contentDescription = null, tint = tint)
         Text(
             stringResource(R.string.output_phone),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
-        if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(Lucide.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -246,7 +246,7 @@ private fun RoomRow(title: String, detail: String?, checked: Boolean, enabled: B
             checked -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
-        Icon(Icons.Rounded.Speaker, contentDescription = null, tint = tint)
+        Icon(Lucide.Speaker, contentDescription = null, tint = tint)
         Column(Modifier.weight(1f)) {
             Text(
                 title,
@@ -259,7 +259,7 @@ private fun RoomRow(title: String, detail: String?, checked: Boolean, enabled: B
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Checkbox(checked = checked, enabled = enabled)
     }
 }
 
@@ -272,25 +272,18 @@ fun OutputBanner(output: Output, notice: OutputNotice?, onOpen: () -> Unit, onNo
         output is Output.Connecting -> stringResource(R.string.output_connecting, output.group.name)
         else -> return
     }
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier
-            .fillMaxWidth()
+    Alert(
+        text,
+        Modifier.clip(MaterialTheme.shapes.medium)
+            .then(if (notice == null) Modifier.clickable(onClick = onOpen) else Modifier)
             .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Row(
-            modifier = Modifier
-                .then(if (notice == null) Modifier.clickable(onClick = onOpen) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(Icons.Rounded.Speaker, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            if (notice != null) TextButton(onClick = onNoticeSeen) { Text(stringResource(R.string.output_notice_ok)) }
-        }
-    }
+        icon = Lucide.Speaker,
+        actions = if (notice != null) {
+            { Button(onClick = onNoticeSeen, variant = ButtonVariant.GHOST) { Text(stringResource(R.string.output_notice_ok)) } }
+        } else {
+            null
+        },
+    )
 }
 
 private fun noticeText(notice: OutputNotice): Int = when (notice) {

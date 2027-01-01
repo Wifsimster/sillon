@@ -1,5 +1,7 @@
 package ovh.battistella.sillon.desktop.ui.screens
 
+import java.time.LocalDate
+import kotlin.math.ln
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,17 +18,24 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ovh.battistella.sillon.data.genres.Genres
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
 import ovh.battistella.sillon.data.plex.PlexHttpException
 import ovh.battistella.sillon.data.plex.PlexMetadata
+import ovh.battistella.sillon.data.plex.ServerEndpoint
 import ovh.battistella.sillon.data.rating.withoutOneStarDownloads
 import ovh.battistella.sillon.data.repository.LibraryShuffle
 import ovh.battistella.sillon.data.repository.Station
 import ovh.battistella.sillon.data.repository.isPlayableOffline
 import ovh.battistella.sillon.data.repository.toPlayable
+import ovh.battistella.sillon.data.search.SearchEntry
+import ovh.battistella.sillon.data.search.SearchIndex
+import ovh.battistella.sillon.data.search.SearchKind
+import ovh.battistella.sillon.data.search.SearchPage
 import ovh.battistella.sillon.data.settings.FiveStarsCache
 import ovh.battistella.sillon.desktop.AppGraph
 import ovh.battistella.sillon.desktop.ui.components.Load
@@ -34,8 +43,6 @@ import ovh.battistella.sillon.desktop.ui.components.TileUi
 import ovh.battistella.sillon.desktop.ui.components.TrackUi
 import ovh.battistella.sillon.desktop.ui.components.toFailed
 import ovh.battistella.sillon.playback.PlayableTrack
-import java.time.LocalDate
-import kotlin.math.ln
 
 const val TILE_ART_PX = 400
 const val HEADER_ART_PX = 900
@@ -525,21 +532,20 @@ class ListenModel(private val graph: AppGraph, private val scope: CoroutineScope
 
 data class ShelfUi(val shelf: Shelf, val tiles: List<TileUi>)
 
-data class SearchResults(
-    val query: String,
-    val artists: List<TileUi>,
-    val albums: List<TileUi>,
-    val tracks: List<TrackUi>,
-) {
-    val isEmpty: Boolean get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty()
-}
-
 class SearchModel(private val graph: AppGraph, private val scope: CoroutineScope) {
     private val repository = graph.repository
     private val _query = MutableStateFlow("")
     val query = _query.asStateFlow()
-    private val _results = MutableStateFlow<Load<SearchResults?>>(Load.Ready(null))
-    val results = _results.asStateFlow()
+    private val _page = MutableStateFlow(SearchPage())
+    val page = _page.asStateFlow()
+    private val _filter = MutableStateFlow<SearchKind?>(null)
+    val filter = _filter.asStateFlow()
+
+    private val _tracks = MutableStateFlow<Map<String, TrackUi>>(emptyMap())
+    val tracks = _tracks.asStateFlow()
+    val history = graph.settings.searchHistory
+    private var index = SearchIndex()
+    private var server: ServerEndpoint? = null
     private val _recent = MutableStateFlow<List<TileUi>>(emptyList())
     val recent = _recent.asStateFlow()
     private var job: Job? = null
@@ -552,6 +558,13 @@ class SearchModel(private val graph: AppGraph, private val scope: CoroutineScope
     val startingShelf = _startingShelf.asStateFlow()
 
     init {
+        scope.launch {
+            runCatching { server = repository.endpoint() }
+            val playlists = async { runCatching { repository.playlists() }.getOrDefault(emptyList()) }
+            val albums = runCatching { graph.genres.albums() }.getOrDefault(emptyList())
+            index = withContext(Dispatchers.Default) { SearchIndex(SearchIndex.library(albums, Genres.group(albums), playlists.await())) }
+            if (_query.value.isNotBlank()) setQuery(_query.value)
+        }
         scope.launch {
             _recent.value = runCatching {
                 val server = repository.endpoint()
@@ -593,41 +606,59 @@ class SearchModel(private val graph: AppGraph, private val scope: CoroutineScope
     fun setQuery(value: String) {
         _query.value = value
         job?.cancel()
-        val trimmed = value.trim()
-        if (trimmed.isEmpty()) {
-            _results.value = Load.Ready(null)
+        val asked = value.trim()
+        if (asked.isEmpty()) {
+            _page.value = SearchPage()
+            _filter.value = null
             return
         }
         job = scope.launch {
+            val local = withContext(Dispatchers.Default) { index.find(asked) }
+            _page.value = SearchPage(asked, local, searching = true)
             delay(DEBOUNCE_MS)
-            _results.value = Load.Loading
-            _results.value = try {
-                Load.Ready(search(trimmed))
+            _page.value = try {
+                val answer = search(asked)
+                SearchPage(asked, withContext(Dispatchers.Default) { SearchIndex.merge(asked, local, answer) })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.toFailed()
+                SearchPage(asked, local, failure = e.toFailed().message)
             }
         }
     }
 
+    fun setFilter(kind: SearchKind?) {
+        _filter.value = kind
+    }
+
     fun retry() = setQuery(_query.value)
 
-    private suspend fun search(query: String): SearchResults {
-        val section = repository.currentMusicSection() ?: return SearchResults(query, emptyList(), emptyList(), emptyList())
-        val server = repository.endpoint()
+    fun remember() {
+        val asked = _query.value
+        graph.scope.launch { graph.settings.rememberSearch(asked) }
+    }
+
+    fun forget(query: String) {
+        scope.launch { graph.settings.forgetSearch(query) }
+    }
+
+    fun forgetAll() {
+        scope.launch { graph.settings.forgetSearches() }
+    }
+
+    fun artworkUrl(thumb: String?): String? = server?.let { repository.artworkUrl(it, thumb, TILE_ART_PX) }
+
+    private suspend fun search(query: String): List<SearchEntry> {
+        val section = repository.currentMusicSection() ?: return emptyList()
+        if (server == null) server = repository.endpoint()
         val hubs = repository.search(section.key, query)
-        fun items(type: String) = hubs.filter { it.type == type }.flatMap { it.metadata }
-        fun tiles(type: String, subtitle: (PlexMetadata) -> String?) = items(type).map {
-            TileUi(it.ratingKey, it.title, subtitle(it), repository.artworkUrl(server, it.artwork, TILE_ART_PX))
-        }
-        found = items("track")
-        return SearchResults(
-            query = query,
-            artists = tiles("artist") { null },
-            albums = tiles("album") { it.parentTitle },
-            tracks = found.map { it.toTrackUi(null, listOfNotNull(it.trackArtist, it.parentTitle).joinToString(" · ")) },
-        )
+        found = hubs.filter { it.type == "track" }.flatMap { it.metadata }
+        _tracks.value = found.associate { it.ratingKey to it.toTrackUi(null, listOfNotNull(it.trackArtist, it.parentTitle).joinToString(" · ")) }
+        return SearchIndex.fromServer(hubs)
+    }
+
+    fun playAlbum(albumKey: String) {
+        scope.launch { runCatching { graph.playback.play(repository.playable(repository.tracksOf(albumKey))) } }
     }
 
     private suspend fun playable(trackKey: String): List<PlayableTrack> =
@@ -650,8 +681,7 @@ class SearchModel(private val graph: AppGraph, private val scope: CoroutineScope
             runCatching { graph.deleteTrack(trackKey) }
                 .onSuccess {
                     found = found.filter { it.ratingKey != trackKey }
-                    val shown = (_results.value as? Load.Ready)?.value ?: return@onSuccess
-                    _results.value = Load.Ready(shown.copy(tracks = shown.tracks.filter { it.key != trackKey }))
+                    _page.update { page -> page.copy(hits = page.hits.filterNot { it.entry.kind == SearchKind.TRACK && it.entry.key == trackKey }) }
                 }
                 .onFailure { _deleteFailure.value = it.toDeleteFailure() }
         }

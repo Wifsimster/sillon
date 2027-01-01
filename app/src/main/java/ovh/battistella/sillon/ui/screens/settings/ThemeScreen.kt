@@ -7,8 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,21 +23,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -49,8 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,7 +57,15 @@ import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.data.settings.ThemeAccent
 import ovh.battistella.sillon.data.settings.ThemeMode
 import ovh.battistella.sillon.data.settings.ThemePreferences
+import ovh.battistella.sillon.ui.components.Group
 import ovh.battistella.sillon.ui.components.SillonMark
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Item
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Progress
+import ovh.battistella.sillon.ui.kit.RadioItem
+import ovh.battistella.sillon.ui.kit.Separator
+import ovh.battistella.sillon.ui.kit.Switch
 import ovh.battistella.sillon.ui.theme.SillonTheme
 
 @HiltViewModel
@@ -112,7 +110,7 @@ fun ThemeScreen(
                 title = { Text(stringResource(R.string.settings_theme)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back))
+                        Icon(Lucide.ArrowLeft, stringResource(R.string.action_back))
                     }
                 },
             )
@@ -124,70 +122,66 @@ fun ThemeScreen(
         ) {
             item { ThemePreview(theme, Modifier.padding(16.dp)) }
 
-            item { ThemeSectionTitle(stringResource(R.string.settings_theme_mode)) }
             item {
-                Column(Modifier.selectableGroup()) {
-                    ThemeMode.entries.forEach { mode ->
-                        ListItem(
-                            headlineContent = { Text(stringResource(mode.label)) },
-                            leadingContent = { RadioButton(selected = theme.mode == mode, onClick = null) },
-                            modifier = Modifier.selectable(
-                                selected = theme.mode == mode,
-                                role = Role.RadioButton,
-                                onClick = { viewModel.setMode(mode) },
-                            ),
-                        )
+                Group(stringResource(R.string.settings_theme_mode)) {
+                    Column(Modifier.selectableGroup()) {
+                        ThemeMode.entries.forEach { mode ->
+                            Item(
+                                title = { Text(stringResource(mode.label)) },
+                                media = { RadioItem(selected = theme.mode == mode) },
+                                modifier = Modifier.selectable(
+                                    selected = theme.mode == mode,
+                                    role = Role.RadioButton,
+                                    onClick = { viewModel.setMode(mode) },
+                                ),
+                            )
+                        }
                     }
-                }
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_theme_pure_black)) },
-                    supportingContent = { Text(stringResource(R.string.settings_theme_pure_black_hint)) },
-                    trailingContent = { Switch(checked = theme.pureBlack, onCheckedChange = null, enabled = dark) },
-                    modifier = Modifier.toggleable(
-                        value = theme.pureBlack,
-                        enabled = dark,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setPureBlack,
-                    ),
-                )
-            }
-
-            item { HorizontalDivider() }
-            item { ThemeSectionTitle(stringResource(R.string.settings_theme_accent)) }
-            if (wallpaperAvailable) {
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.settings_wallpaper_colors)) },
-                        supportingContent = { Text(stringResource(R.string.settings_wallpaper_colors_hint)) },
-                        trailingContent = { Switch(checked = theme.wallpaperColors, onCheckedChange = null) },
+                    Separator()
+                    Item(
+                        title = { Text(stringResource(R.string.settings_theme_pure_black)) },
+                        description = { Text(stringResource(R.string.settings_theme_pure_black_hint)) },
+                        actions = { Switch(checked = theme.pureBlack, onCheckedChange = null, enabled = dark) },
                         modifier = Modifier.toggleable(
-                            value = theme.wallpaperColors,
+                            value = theme.pureBlack,
+                            enabled = dark,
                             role = Role.Switch,
-                            onValueChange = viewModel::setWallpaperColors,
+                            onValueChange = viewModel::setPureBlack,
                         ),
                     )
                 }
             }
-            val accentsOn = !(wallpaperAvailable && theme.wallpaperColors)
             item {
-                AccentSwatches(
-                    selected = theme.accent,
-                    dark = dark,
-                    enabled = accentsOn,
-                    onSelect = viewModel::setAccent,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            if (!accentsOn) {
-                item {
-                    Text(
-                        stringResource(R.string.settings_theme_accent_wallpaper),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                Group(stringResource(R.string.settings_theme_accent)) {
+                    if (wallpaperAvailable) {
+                        Item(
+                            title = { Text(stringResource(R.string.settings_wallpaper_colors)) },
+                            description = { Text(stringResource(R.string.settings_wallpaper_colors_hint)) },
+                            actions = { Switch(checked = theme.wallpaperColors, onCheckedChange = null) },
+                            modifier = Modifier.toggleable(
+                                value = theme.wallpaperColors,
+                                role = Role.Switch,
+                                onValueChange = viewModel::setWallpaperColors,
+                            ),
+                        )
+                        Separator()
+                    }
+                    val accentsOn = !(wallpaperAvailable && theme.wallpaperColors)
+                    AccentSwatches(
+                        selected = theme.accent,
+                        dark = dark,
+                        enabled = accentsOn,
+                        onSelect = viewModel::setAccent,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
+                    if (!accentsOn) {
+                        Text(
+                            stringResource(R.string.settings_theme_accent_wallpaper),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        )
+                    }
                 }
             }
         }
@@ -212,7 +206,7 @@ private fun ThemePreview(theme: ThemePreferences, modifier: Modifier = Modifier)
                 Text(
                     stringResource(R.string.settings_theme_preview),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.primary,
+                    color = colors.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -242,14 +236,13 @@ private fun ThemePreview(theme: ThemePreferences, modifier: Modifier = Modifier)
                         Modifier.size(40.dp).clip(CircleShape).background(colors.primary),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Pause, contentDescription = null, tint = colors.onPrimary)
+                        Icon(Lucide.Pause, contentDescription = null, tint = colors.onPrimary)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                LinearProgressIndicator(
+                Progress(
                     progress = { 0.4f },
                     modifier = Modifier.fillMaxWidth(),
-                    drawStopIndicator = {},
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -270,11 +263,11 @@ private fun AccentSwatches(
     onSelect: (ThemeAccent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Six 44 dp swatches spread across the row: one line down to 360 dp wide phones.
     FlowRow(
         modifier = modifier.fillMaxWidth().selectableGroup().alpha(if (enabled) 1f else 0.38f),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 4,
     ) {
         ThemeAccent.entries.forEach { accent ->
             val name = stringResource(accent.label)
@@ -286,6 +279,7 @@ private fun AccentSwatches(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
+                    .weight(1f)
                     .clip(MaterialTheme.shapes.small)
                     .selectable(
                         selected = isSelected,
@@ -297,7 +291,7 @@ private fun AccentSwatches(
             ) {
                 Box(
                     Modifier
-                        .size(44.dp)
+                        .size(40.dp)
                         .border(2.dp, ring, CircleShape)
                         .padding(4.dp)
                         .clip(CircleShape)
@@ -306,7 +300,7 @@ private fun AccentSwatches(
                 ) {
                     if (isSelected) {
                         Icon(
-                            Icons.Rounded.Check,
+                            Lucide.Check,
                             contentDescription = null,
                             tint = Color(accent.tones(dark).onPrimary),
                             modifier = Modifier.size(18.dp),
@@ -314,21 +308,13 @@ private fun AccentSwatches(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(name, style = MaterialTheme.typography.labelMedium)
+                Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
+        repeat((4 - ThemeAccent.entries.size % 4) % 4) { Spacer(Modifier.weight(1f)) }
     }
 }
 
-@Composable
-private fun ThemeSectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 4.dp),
-    )
-}
 
 internal val ThemeMode.label: Int
     get() = when (this) {
@@ -339,6 +325,7 @@ internal val ThemeMode.label: Int
 
 internal val ThemeAccent.label: Int
     get() = when (this) {
+        ThemeAccent.NEUTRAL -> R.string.accent_neutral
         ThemeAccent.AMBER -> R.string.accent_amber
         ThemeAccent.RUST -> R.string.accent_rust
         ThemeAccent.OLIVE -> R.string.accent_olive

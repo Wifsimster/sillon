@@ -1,43 +1,25 @@
 package ovh.battistella.sillon.desktop.ui.screens
 
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
-import ovh.battistella.sillon.desktop.ui.components.Tooltip
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,15 +28,22 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ovh.battistella.sillon.data.repository.LIBRARY_SHUFFLE_STATION
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.ui.AppState
 import ovh.battistella.sillon.desktop.ui.Screen
 import ovh.battistella.sillon.desktop.ui.StackEntry
+import ovh.battistella.sillon.desktop.ui.components.Tooltip
+import ovh.battistella.sillon.ui.kit.Alert
+import ovh.battistella.sillon.ui.kit.Card
+import ovh.battistella.sillon.ui.kit.IconButton
+import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.Spinner
 
 @Composable
 fun ListenScreen(app: AppState, entry: StackEntry) {
@@ -69,7 +58,7 @@ fun ListenScreen(app: AppState, entry: StackEntry) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).wrapContentWidth(Alignment.Start).widthIn(max = 1200.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (!online) Notice(strings.listenOffline)
+        if (!online) Alert(strings.listenOffline, icon = Lucide.CloudOff)
         notice?.let {
             Notice(
                 when (it) {
@@ -85,7 +74,7 @@ fun ListenScreen(app: AppState, entry: StackEntry) {
         EvenGrid(minWidth = 260.dp, gap = 16.dp, count = if (jellyfin) 3 else 4) { index, modifier ->
             when (index) {
                 0 -> ListenCard(
-                    Icons.Filled.Star,
+                    Lucide.Star,
                     if (jellyfin) strings.favourites else strings.fiveStars,
                     if (jellyfin) strings.favouritesHint else strings.fiveStarsHint,
                     starting == ListenTile.FIVE_STARS.name,
@@ -95,20 +84,20 @@ fun ListenScreen(app: AppState, entry: StackEntry) {
                 ) {
                     Tooltip(strings.fiveStarsList) {
                         IconButton(onClick = { app.open(Screen.FiveStars) }) {
-                            Icon(Icons.AutoMirrored.Filled.List, strings.fiveStarsList, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Lucide.List, strings.fiveStarsList, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 1 -> ListenCard(
-                    Icons.Filled.Equalizer, strings.listenMostPlayed, strings.listenMostPlayedHint,
+                    Lucide.ChartNoAxesColumn, strings.listenMostPlayed, strings.listenMostPlayedHint,
                     starting == ListenTile.MOST_PLAYED.name, starting == null && online, model::mostPlayed, modifier.offlineFaded(online),
                 )
                 2 -> ListenCard(
-                    Icons.Filled.Explore, strings.neverPlayed, strings.neverPlayedHint,
+                    Lucide.Compass, strings.neverPlayed, strings.neverPlayedHint,
                     starting == ListenTile.NEVER_PLAYED.name, starting == null && online, model::neverPlayed, modifier.offlineFaded(online),
                 )
                 else -> ListenCard(
-                    Icons.AutoMirrored.Filled.TrendingUp, strings.listenPopular, strings.listenPopularHint,
+                    Lucide.TrendingUp, strings.listenPopular, strings.listenPopularHint,
                     starting == ListenTile.POPULAR.name, starting == null && online, model::popular, modifier.offlineFaded(online),
                 )
             }
@@ -118,15 +107,12 @@ fun ListenScreen(app: AppState, entry: StackEntry) {
             EvenGrid(minWidth = 260.dp, gap = 16.dp, count = stations.size) { index, modifier ->
                 val station = stations[index]
                 val title = station.title?.takeIf { it.isNotBlank() && station.key != LIBRARY_SHUFFLE_STATION } ?: strings.radioLibrary
-                Surface(
-                    modifier.offlineFaded(online).clip(MaterialTheme.shapes.medium).clickable(enabled = starting == null && online, role = Role.Button) { model.station(station) },
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
+                Card(modifier.offlineFaded(online), onClick = { model.station(station) }, enabled = starting == null && online) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (starting == station.key) {
-                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Spinner(Modifier.size(20.dp))
                         } else {
-                            Icon(Icons.Filled.Radio, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(Lucide.Radio, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -139,9 +125,7 @@ fun ListenScreen(app: AppState, entry: StackEntry) {
 
 @Composable
 private fun Notice(text: String) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Text(text, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
+    Alert(text)
 }
 
 private fun Modifier.offlineFaded(online: Boolean): Modifier = if (online) this else alpha(0.5f)
@@ -166,22 +150,15 @@ private fun EvenGrid(minWidth: Dp, gap: Dp, count: Int, cell: @Composable (index
 private fun ShuffleHero(busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val strings = LocalStrings.current
     val colors = MaterialTheme.colorScheme
-    Surface(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        color = colors.surfaceContainerHigh,
-    ) {
-        Row(Modifier.padding(horizontal = 28.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(60.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
-                if (busy) {
-                    CircularProgressIndicator(Modifier.size(26.dp), color = colors.onPrimary, strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Filled.Shuffle, null, Modifier.size(30.dp), tint = colors.onPrimary)
-                }
+    Card(Modifier.fillMaxWidth(), onClick = onClick, enabled = enabled) {
+        Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(strings.listenShuffle, style = MaterialTheme.typography.headlineSmall)
+                Text(strings.listenShuffleHint, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
             Spacer(Modifier.width(24.dp))
-            Column {
-                Text(strings.listenShuffle, style = MaterialTheme.typography.headlineMedium)
-                Text(strings.listenShuffleHint, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+            Box(Modifier.size(48.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                if (busy) Spinner(Modifier.size(20.dp), color = colors.onPrimary) else Icon(Lucide.Shuffle, null, tint = colors.onPrimary)
             }
         }
     }
@@ -198,20 +175,17 @@ private fun ListenCard(
     modifier: Modifier = Modifier,
     extra: (@Composable () -> Unit)? = null,
 ) {
-    Surface(
-        modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
+    Card(modifier, onClick = onClick, enabled = enabled) {
         Box {
-            Column(Modifier.padding(20.dp)) {
-                Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                     if (busy) {
-                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        Spinner(Modifier.size(20.dp))
                     } else {
-                        Icon(icon, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Text(title, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+                Text(title, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
                 Text(
                     hint,
                     Modifier.padding(top = 2.dp),

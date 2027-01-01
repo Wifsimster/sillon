@@ -17,15 +17,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import ovh.battistella.sillon.activity.ServerActivityWatch
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.data.settings.ThemePreferences
-import javax.inject.Inject
-import androidx.core.content.ContextCompat
-import dagger.hilt.android.AndroidEntryPoint
+import ovh.battistella.sillon.ui.kit.Startup
 import ovh.battistella.sillon.ui.navigation.SillonRoot
+import ovh.battistella.sillon.ui.screens.mystery.rememberReducedMotion
+import ovh.battistella.sillon.ui.theme.Fraunces
 import ovh.battistella.sillon.ui.theme.SillonTheme
 
 @AndroidEntryPoint
@@ -56,7 +59,8 @@ class MainActivity : ComponentActivity() {
             }
             SillonTheme(theme) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    SillonRoot()
+                    val direct = intent?.action != Intent.ACTION_MAIN || intent.hasExtra(EXTRA_OPEN)
+                    Startup(play = savedInstanceState == null && !direct && !rememberReducedMotion(), name = Fraunces) { SillonRoot() }
                 }
             }
         }
