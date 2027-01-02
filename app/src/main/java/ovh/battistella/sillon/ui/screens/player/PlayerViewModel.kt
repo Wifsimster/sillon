@@ -2,30 +2,30 @@ package ovh.battistella.sillon.ui.screens.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.transformLatest
 import ovh.battistella.sillon.data.rating.RatingSend
 import ovh.battistella.sillon.data.repository.PlexRepository
 import ovh.battistella.sillon.data.wear.SleeveWearRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
 import ovh.battistella.sillon.playback.PlaybackConnection
 import ovh.battistella.sillon.playback.TrackRadio
 import ovh.battistella.sillon.playback.mystery.MysteryLauncher
 import ovh.battistella.sillon.playback.mystery.MysteryMask
 import ovh.battistella.sillon.playback.mystery.MysterySession
 import ovh.battistella.sillon.ui.components.Wear
-import javax.inject.Inject
 
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
@@ -49,6 +49,24 @@ class PlayerViewModel @Inject constructor(
         val key = now.currentKey?.takeIf { it != MysteryMask.HIDDEN_KEY } ?: return@combine null
         RatingUi(key, ratings.book.starsOf(key, now.serverRating), ratings.book.sendState(key)?.takeIf { it != RatingSend.SENDING }, jellyfin)
     }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The page of the artist playing, once the server said which one it is. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val artistKey: StateFlow<String?> = state.map { now -> now.currentKey?.takeIf { it != MysteryMask.HIDDEN_KEY } }
+        .distinctUntilChanged()
+        .transformLatest { key ->
+            emit(null)
+            if (key == null) return@transformLatest
+            val artist = try {
+                repository.artistKeyOf(key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (artist != null) emit(artist)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val lyrics: StateFlow<List<String>> = state.map { now -> now.currentKey?.takeIf { it != MysteryMask.HIDDEN_KEY } }

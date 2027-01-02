@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -158,7 +159,7 @@ private fun Note(text: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AlbumRow(tiles: List<TileUi>, onAlbum: (String) -> Unit, onPlay: (String) -> Unit) {
+internal fun AlbumRow(tiles: List<TileUi>, onAlbum: (String) -> Unit, onPlay: ((String) -> Unit)? = null) {
     val openLabel = stringResource(R.string.search_home_open)
     val playLabel = stringResource(R.string.search_home_play)
     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -167,17 +168,18 @@ private fun AlbumRow(tiles: List<TileUi>, onAlbum: (String) -> Unit, onPlay: (St
             Column(
                 modifier = Modifier
                     .width(136.dp)
+                    .clip(MaterialTheme.shapes.medium)
                     .combinedClickable(
                         onClickLabel = openLabel,
-                        onLongClickLabel = playLabel,
-                        onLongClick = { onPlay(tile.key) },
+                        onLongClickLabel = playLabel.takeIf { onPlay != null },
+                        onLongClick = onPlay?.let { play -> { play(tile.key) } },
                         onClick = { onAlbum(tile.key) },
                     )
                     .clearAndSetSemantics {
                         contentDescription = description
                         role = Role.Button
                         onClick(openLabel) { onAlbum(tile.key); true }
-                        onLongClick(playLabel) { onPlay(tile.key); true }
+                        if (onPlay != null) onLongClick(playLabel) { onPlay(tile.key); true }
                     }
                     .padding(4.dp),
             ) {

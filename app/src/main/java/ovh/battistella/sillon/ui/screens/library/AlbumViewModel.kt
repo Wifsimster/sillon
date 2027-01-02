@@ -3,6 +3,7 @@ package ovh.battistella.sillon.ui.screens.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ovh.battistella.sillon.data.repository.PlexRepository
+import ovh.battistella.sillon.data.repository.isCompilationArtist
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.data.wear.SleeveWearRepository
 import ovh.battistella.sillon.download.DownloadManager
@@ -20,7 +22,6 @@ import ovh.battistella.sillon.playback.PlaybackConnection
 import ovh.battistella.sillon.playback.Side
 import ovh.battistella.sillon.ui.components.Wear
 import ovh.battistella.sillon.ui.navigation.Routes
-import javax.inject.Inject
 
 data class AlbumUi(
     val title: String,
@@ -29,6 +30,8 @@ data class AlbumUi(
     val artworkUrl: String?,
     val tracks: List<TrackUi>,
     val sides: List<Side> = emptyList(),
+    /** The page of [artist], when there is one to open. */
+    val artistKey: String? = null,
 )
 
 @HiltViewModel
@@ -77,6 +80,7 @@ class AlbumViewModel @Inject constructor(
                 artworkUrl = albumArt,
                 tracks = popularityOf(tracks).let { pop -> tracks.map { it.toTrackUi(it.index, it.originalTitle, pop) } },
                 sides = AlbumSides.of(tracks).also { sides = it },
+                artistKey = a?.parentRatingKey?.takeIf { it.isNotBlank() && !isCompilationArtist(a.parentTitle) },
             ),
             tracks = tracks,
             fallbackArtworkUrl = albumArt,

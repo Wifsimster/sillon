@@ -14,21 +14,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -53,18 +68,29 @@ import ovh.battistella.sillon.download.DownloadManager
 import ovh.battistella.sillon.playback.PlayerUiState
 import ovh.battistella.sillon.ui.components.Load
 import ovh.battistella.sillon.ui.components.MiniPlayer
+import ovh.battistella.sillon.ui.components.TileGridSkeleton
+import ovh.battistella.sillon.ui.components.TrackListSkeleton
+import ovh.battistella.sillon.ui.screens.library.AlbumUi
+import ovh.battistella.sillon.ui.screens.library.ArtistPage
+import ovh.battistella.sillon.ui.screens.library.ArtistUi
 import ovh.battistella.sillon.ui.screens.library.ArtistsScreen
 import ovh.battistella.sillon.ui.screens.library.ArtistsViewModel
+import ovh.battistella.sillon.ui.screens.library.DownloadAction
+import ovh.battistella.sillon.ui.screens.library.DownloadStatus
+import ovh.battistella.sillon.ui.screens.library.LibraryMenu
+import ovh.battistella.sillon.ui.screens.library.LibraryMenuUi
 import ovh.battistella.sillon.ui.screens.library.SectionGridUi
 import ovh.battistella.sillon.ui.screens.library.TileUi
+import ovh.battistella.sillon.ui.screens.library.TrackCollectionScreen
+import ovh.battistella.sillon.ui.screens.library.TrackUi
 import ovh.battistella.sillon.ui.screens.listen.ListenScreen
+import ovh.battistella.sillon.ui.screens.listen.RecentSection
 import ovh.battistella.sillon.ui.screens.player.PlayerContent
 import ovh.battistella.sillon.ui.screens.player.PlayerControls
 import ovh.battistella.sillon.ui.screens.player.RatingUi
 import ovh.battistella.sillon.ui.screens.settings.SettingsScreen
 import ovh.battistella.sillon.ui.screens.settings.SettingsViewModel
 import ovh.battistella.sillon.ui.theme.SillonTheme
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -176,8 +202,207 @@ class InterfaceRenders {
         assertEquals(listOf("a2", "back"), done)
     }
 
+    @Test
+    fun `swipes on the mini player change the track and open the player`() {
+        val done = mutableListOf<String>()
+        show(dark = true) {
+            MiniPlayer(playing, { done += "open" }, {}, { done += "next" }, Modifier.testTag("mini"), onPrevious = { done += "previous" })
+        }
+
+        compose.onNodeWithTag("mini").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("mini").performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("mini").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+
+        assertEquals(listOf("next", "previous", "open"), done)
+    }
+
+    @Test
+    fun `the player closes with a swipe down and opens the artist and the album`() {
+        val done = mutableListOf<String>()
+        show(dark = true) {
+            Player(RatingUi("t1", 4), onClose = { done += "close" }, onArtist = { done += "artist" }, onAlbum = { done += "album" })
+        }
+        save("player-fr")
+
+        compose.onNodeWithText("Demo Artist").performClick()
+        compose.onNodeWithText("Demo Album").performClick()
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.waitForIdle()
+
+        assertEquals(listOf("artist", "album", "close"), done)
+    }
+
+    @Test
+    fun `a track that loads can be paused`() {
+        var pressed = 0
+        show(dark = true) { MiniPlayer(playing.copy(isPlaying = false, isBuffering = true), {}, { pressed++ }, {}) }
+
+        compose.onNodeWithContentDescription(context.getString(R.string.player_play)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.player_pause)).performClick()
+
+        assertEquals(1, pressed)
+    }
+
+    @Test
+    fun `the artist page shows the artist, the radio and the albums`() {
+        val done = mutableListOf<String>()
+        val albums = (1..9).map { TileUi("a$it", "Demo Album $it", "${1990 + it}", null) }
+        show(dark = true) {
+            ArtistPage(
+                state = Load.Ready(ArtistUi("Demo Artist", null, albums, listOf(1991, 1999))),
+                hidden = false,
+                startingRadio = false,
+                onAlbum = { done += it },
+                onBack = {},
+                onRetry = {},
+                onRadio = { done += "radio" },
+                onHidden = { name, hidden -> done += "$name $hidden" },
+                onShareCard = {},
+                contentPadding = PaddingValues(),
+            )
+        }
+        save("artist-fr")
+
+        compose.onNodeWithText(context.getString(R.string.artist_radio)).performClick()
+        compose.onNodeWithText("Demo Album 1").performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_more)).performClick()
+        compose.onNodeWithText(context.getString(R.string.artist_hide)).performClick()
+
+        assertEquals(listOf("radio", "a1", "Demo Artist true"), done)
+    }
+
+    @Test
+    fun `an album keeps its name in the bar once scrolled, and opens its artist`() {
+        val tracks = (1..30).map { TrackUi("t$it", it, "Synthetic track $it", null, 240_000, popularity = 0.5f, stars = 4f, plays = 12) }
+        val opened = mutableListOf<String>()
+        val fakes = ListenFakes()
+        show(dark = false) {
+            fakes.Provide {
+                TrackCollectionScreen(
+                    state = Load.Ready(AlbumUi("Demo Album", "Demo Artist", 1977, null, tracks, artistKey = "artist")),
+                    nowPlayingKey = "t2",
+                    onBack = {},
+                    onRetry = {},
+                    onPlay = {},
+                    onShuffle = {},
+                    contentPadding = PaddingValues(),
+                    record = true,
+                    onQueueTrack = { _, _ -> },
+                    onAddToPlaylist = {},
+                    onArtist = { opened += it },
+                )
+            }
+        }
+        save("album-fr")
+        compose.onNodeWithText("Demo Artist").performClick()
+        assertEquals(listOf("artist"), opened)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.queue_track_options_of, "Synthetic track 3")).performClick()
+        save("album-track-menu-fr")
+        compose.onNodeWithText(context.getString(R.string.playlist_add)).performClick()
+
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(12)
+        compose.waitForIdle()
+        save("album-scrolled-fr")
+        compose.onNodeWithText("Demo Album").assertIsDisplayed()
+    }
+
+    @Test
+    fun `removing a download asks first`() {
+        var removed = 0
+        show(dark = true) { DownloadAction(DownloadStatus(total = 2, done = 2), onDownload = {}, onRemove = { removed++ }) }
+
+        compose.onNodeWithContentDescription(context.getString(R.string.download_remove)).performClick()
+        assertEquals(0, removed)
+        save("download-remove-fr")
+        compose.onNodeWithText(context.getString(R.string.download_remove_confirm)).performClick()
+
+        assertEquals(1, removed)
+    }
+
+    @Test
+    fun `signing out asks first`() {
+        var out = 0
+        show(dark = true) { LibraryMenu(LibraryMenuUi(), together = false, onSelect = {}, onChangeServer = {}, onSignOut = { out++ }) }
+
+        compose.onNodeWithContentDescription(context.getString(R.string.action_more)).performClick()
+        compose.onNodeWithText(context.getString(R.string.action_sign_out)).performClick()
+        assertEquals(0, out)
+        compose.onNodeWithText(context.getString(R.string.action_sign_out)).performClick()
+
+        assertEquals(1, out)
+    }
+
+    @Test
+    fun `listen shows the albums played lately, and a page that loads its outline`() {
+        val fakes = ListenFakes()
+        val albums = (1..6).map { TileUi("a$it", "Demo Album $it", "Demo Artist", null) }
+        var opened = ""
+        show(dark = true) {
+            fakes.Provide {
+                ListenScreen(onFiveStarsList = {}, contentPadding = PaddingValues(), recent = { RecentSection(albums) { opened = it } })
+            }
+        }
+        save("listen-recent-fr")
+        compose.onNodeWithContentDescription("Demo Album 1", substring = true).performClick()
+        assertEquals("a1", opened)
+    }
+
+    @Test
+    fun `pages follow each other and the player leaves nothing behind`() {
+        lateinit var nav: NavHostController
+        show(dark = true) {
+            nav = rememberNavController()
+            NavHost(
+                nav,
+                startDestination = Routes.LISTEN,
+                enterTransition = { Motion.enter(this) },
+                exitTransition = { Motion.exit(this) },
+                popEnterTransition = { Motion.popEnter(this) },
+                popExitTransition = { Motion.popExit(this) },
+            ) {
+                listOf(Routes.LISTEN, Routes.SEARCH, Routes.PLAYER, Routes.GENRES).forEach { route -> composable(route) { Text(route) } }
+            }
+        }
+        fun goes(to: String, from: String, half: Boolean, move: () -> Unit) {
+            compose.mainClock.autoAdvance = false
+            compose.runOnUiThread(move)
+            compose.mainClock.advanceTimeBy(120)
+            if (half) listOf(to, from).forEach { compose.onNodeWithText(it).assertExists() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            compose.onNodeWithText(to).assertIsDisplayed()
+            compose.onNodeWithText(from).assertDoesNotExist()
+        }
+        goes(Routes.PLAYER, Routes.LISTEN, half = true) { nav.navigate(Routes.PLAYER) }
+        goes(Routes.LISTEN, Routes.PLAYER, half = true) { nav.popBackStack() }
+        goes(Routes.SEARCH, Routes.LISTEN, half = false) { nav.navigate(Routes.SEARCH) }
+        goes(Routes.PLAYER, Routes.SEARCH, half = true) { nav.navigate(Routes.PLAYER) }
+        goes(Routes.GENRES, Routes.PLAYER, half = true) { nav.navigate(Routes.GENRES) { popUpTo(Routes.PLAYER) { inclusive = true } } }
+        goes(Routes.SEARCH, Routes.GENRES, half = false) { nav.popBackStack() }
+    }
+
+    @Test
+    fun `loading pages show their outline`() {
+        show(dark = true) {
+            Column {
+                TileGridSkeleton(Modifier.weight(1f))
+                TrackListSkeleton(Modifier.weight(1f))
+            }
+        }
+        save("skeletons-fr")
+    }
+
     @Composable
-    private fun Player(rating: RatingUi) = PlayerContent(
+    private fun Player(
+        rating: RatingUi,
+        onClose: () -> Unit = {},
+        onArtist: (() -> Unit)? = null,
+        onAlbum: (() -> Unit)? = null,
+    ) = PlayerContent(
         state = playing,
         startingRadio = false,
         mystery = null,
@@ -186,7 +411,9 @@ class InterfaceRenders {
         keep = null,
         wear = null,
         controls = NoControls,
-        onClose = {},
+        onClose = onClose,
+        onArtist = onArtist,
+        onAlbum = onAlbum,
         onTogether = {},
         rating = rating,
         onOutput = {},

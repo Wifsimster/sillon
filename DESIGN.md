@@ -121,11 +121,21 @@ smaller on a computer (`LocalCompact`), and keep 48 dp touch targets on a phone.
 ## Layout
 
 - **One action first.** *Listen* opens on Shuffle, the largest card; the other
-  mixes follow in an even grid of equal tiles, then the radios.
+  mixes follow in an even grid of equal tiles, then the radios. Between the two, the
+  albums played lately bring their covers to the page.
 - **Labels rather than mute icons.** The phone's player keeps the lyrics (when
   there are some), the output and the queue in its header; *Add to playlist*, the
   track radio, the share card and *Listen together* are named entries of the *More options* menu. An icon alone has a content
   description, and a tooltip on a computer.
+- **Names lead somewhere.** The artist and the album, in the player and on an album's
+  page, open their own page.
+- **A gesture is a shortcut, never the only way.** Swipe the cover or the mini player
+  sideways to change track, the mini player up to open the player, the player down to
+  close it; a long press on a track opens its menu. Each has a visible button too.
+- **Ask before taking away.** Removing a download, deleting a playlist and signing out
+  are confirmed.
+- **Loading keeps its shape.** Grids and track lists show their outline while they load.
+  A server that gives no answer is said in plain words, never as a network error.
 - **Controls never leave the screen.** In the player the cover gives way: it
   shrinks on a small phone, and in landscape it sits beside the controls. Lyrics
   take the cover's place, never the controls'.
@@ -148,6 +158,8 @@ smaller on a computer (`LocalCompact`), and keep 48 dp touch targets on a phone.
 - Cards have a 1 dp border and no shadow.
 - An album's page shows the record peeking out of its sleeve. While the album plays, the record slides
   further out and turns at 33⅓ rpm; with *Remove animations* on, it moves out without turning.
+- The player rises over the page and drops back; a page opened from another slides in a
+  little from the side; tabs only fade. With *Remove animations* on, all are instant.
 - The player's tint animates over 600 ms when the track changes.
 - Opening the app: the label, the groove cut around it from the rim in 900 ms, the
   name, then the app, which has been loading underneath. A press skips it. With

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -69,11 +70,13 @@ fun Item(
     description: (@Composable () -> Unit)? = null,
     media: (@Composable () -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null,
+    /** Smaller when [actions] ends with an icon button, which brings its own margin. */
+    endPadding: Dp = 16.dp,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     Row(
-        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(start = 16.dp, end = endPadding, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

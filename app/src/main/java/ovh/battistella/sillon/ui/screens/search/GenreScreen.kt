@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -44,6 +45,7 @@ import ovh.battistella.sillon.ui.kit.Lucide
 import ovh.battistella.sillon.ui.kit.Spinner
 import ovh.battistella.sillon.ui.screens.library.TileGrid
 import ovh.battistella.sillon.ui.screens.library.TileUi
+import ovh.battistella.sillon.ui.screens.listen.bleedRow
 
 @Composable
 fun GenreScreen(
@@ -207,11 +209,12 @@ private fun Note(text: String) {
 @Composable
 private fun ArtistRow(artists: List<TileUi>, onArtist: (String) -> Unit) {
     val openLabel = stringResource(R.string.genre_open_artist)
-    LazyRow {
+    LazyRow(Modifier.bleedRow(), contentPadding = PaddingValues(horizontal = 12.dp)) {
         items(artists, key = { it.key }) { artist ->
             Column(
                 modifier = Modifier
-                    .width(104.dp)
+                    .width(96.dp)
+                    .clip(MaterialTheme.shapes.medium)
                     .clickable(onClickLabel = openLabel) { onArtist(artist.key) }
                     .clearAndSetSemantics {
                         contentDescription = artist.title

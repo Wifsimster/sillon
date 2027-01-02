@@ -59,6 +59,8 @@ fun ListenScreen(
     mystery: MysteryViewModel = hiltViewModel(),
     radios: ListenRadiosViewModel = hiltViewModel(),
     update: (@Composable () -> Unit)? = null,
+    /** The albums played lately; the app passes [RecentSection]. */
+    recent: (@Composable () -> Unit)? = null,
 ) {
     val online by viewModel.online.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
@@ -204,6 +206,7 @@ fun ListenScreen(
                     )
                 }
             }
+            if (recent != null) item(key = "recent") { recent() }
             items(tiles.chunked(2), key = { row -> row.first().action }) { row ->
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { ListenTileCard(it, Modifier.weight(1f).fillMaxHeight()) }

@@ -42,6 +42,7 @@ import ovh.battistella.sillon.ui.kit.Item
 import ovh.battistella.sillon.ui.kit.Lucide
 import ovh.battistella.sillon.ui.kit.Progress
 import ovh.battistella.sillon.ui.kit.Spinner
+import ovh.battistella.sillon.ui.screens.library.RemoveDownloadDialog
 import ovh.battistella.sillon.ui.screens.library.ShareCardAction
 import ovh.battistella.sillon.ui.screens.library.TrackCollectionScreen
 import ovh.battistella.sillon.ui.screens.library.shareSource
@@ -153,6 +154,7 @@ fun DownloadedAlbumScreen(
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val wear by viewModel.wear.collectAsStateWithLifecycle()
     var shareSource by remember { mutableStateOf<ShareSource?>(null) }
+    var removing by remember { mutableStateOf(false) }
     val listenBySide by viewModel.listenBySide.collectAsStateWithLifecycle()
     TrackCollectionScreen(
         state = album?.let { Load.Ready(it) } ?: Load.Loading,
@@ -169,13 +171,19 @@ fun DownloadedAlbumScreen(
         playing = nowPlaying.isPlaying,
         actions = {
             album?.let { ready -> ShareCardAction { shareSource = ready.shareSource(viewModel.albumKey) } }
-            IconButton(onClick = {
-                viewModel.remove()
-                onBack()
-            }) {
+            IconButton(onClick = { removing = true }) {
                 Icon(Lucide.Trash2, contentDescription = stringResource(R.string.download_remove))
             }
         },
     )
+    if (removing) {
+        RemoveDownloadDialog(
+            onDismiss = { removing = false },
+            onRemove = {
+                viewModel.remove()
+                onBack()
+            },
+        )
+    }
     shareSource?.let { ShareCardSheet(it, onDismiss = { shareSource = null }) }
 }

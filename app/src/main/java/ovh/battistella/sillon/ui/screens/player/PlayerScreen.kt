@@ -6,6 +6,8 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,12 +38,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,8 +65,10 @@ import ovh.battistella.sillon.playback.mystery.MysteryMask
 import ovh.battistella.sillon.sonos.Output
 import ovh.battistella.sillon.sonos.OutputNotice
 import ovh.battistella.sillon.ui.components.Artwork
+import ovh.battistella.sillon.ui.components.PlayPauseIcon
 import ovh.battistella.sillon.ui.components.Wear
 import ovh.battistella.sillon.ui.components.formatDuration
+import ovh.battistella.sillon.ui.components.rememberSwipe
 import ovh.battistella.sillon.ui.kit.ButtonVariant
 import ovh.battistella.sillon.ui.kit.DropdownMenu
 import ovh.battistella.sillon.ui.kit.DropdownMenuItem
@@ -100,6 +107,8 @@ interface PlayerControls {
 fun PlayerScreen(
     onClose: () -> Unit,
     onTogether: () -> Unit,
+    onArtist: (String) -> Unit,
+    onAlbum: (String) -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
     outputViewModel: OutputViewModel = hiltViewModel(),
 ) {
@@ -113,6 +122,7 @@ fun PlayerScreen(
     val sides by viewModel.sides.collectAsStateWithLifecycle()
     val rating by viewModel.rating.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    val artistKey by viewModel.artistKey.collectAsStateWithLifecycle()
     val together by viewModel.together.collectAsStateWithLifecycle()
     val output by outputViewModel.output.collectAsStateWithLifecycle()
     val notice by outputViewModel.notice.collectAsStateWithLifecycle()
@@ -146,6 +156,8 @@ fun PlayerScreen(
         lyricsShown = showingLyrics,
         onLyrics = { showingLyrics = it },
         onAddToPlaylist = { adding = it },
+        onArtist = artistKey?.let { key -> { onArtist(key) } },
+        onAlbum = state.albumKey?.let { key -> { onAlbum(key) } },
     )
     adding?.let { PlaylistPicker(listOf(it), onDismiss = { adding = null }) }
     if (choosingOutput) OutputSheet(onDismiss = { choosingOutput = false }, viewModel = outputViewModel)
@@ -175,6 +187,8 @@ fun PlayerContent(
     lyricsShown: Boolean = false,
     onLyrics: (Boolean) -> Unit = {},
     onAddToPlaylist: ((String) -> Unit)? = null,
+    onArtist: (() -> Unit)? = null,
+    onAlbum: (() -> Unit)? = null,
 ) {
     val reducedMotion = rememberReducedMotion()
     var scrubbing by remember { mutableStateOf<Float?>(null) }
@@ -195,6 +209,8 @@ fun PlayerContent(
         label = "cover tint",
     )
     val background = MaterialTheme.colorScheme.background
+    val skip = rememberSwipe(Orientation.Horizontal, onBackward = controls::next.takeIf { state.hasNext }, onForward = controls::previous)
+    val pull = rememberSwipe(Orientation.Vertical, onForward = onClose, threshold = 120.dp)
     val cover: @Composable (SideEnd?, Modifier) -> Unit = { end, modifier ->
         val square = modifier.widthIn(max = 420.dp).aspectRatio(1f)
         when {
@@ -215,7 +231,7 @@ fun PlayerContent(
         if (end != null) {
             SideEndPanel(end, onFlip = controls::flipSide)
         } else {
-            NowPlayingTitle(state, sides.current)
+            NowPlayingTitle(state, sides.current, onArtist.takeUnless { hidden }, onAlbum.takeUnless { hidden })
             if (rating != null && !hidden) RatingBar(rating, onRate = controls::rate, onRetry = controls::retryRating)
         }
     }
@@ -263,18 +279,14 @@ fun PlayerContent(
             IconButton(onClick = controls::toggleShuffle, pressed = state.shuffle) {
                 Icon(Lucide.Shuffle, stringResource(R.string.album_shuffle))
             }
-            IconButton(onClick = controls::previous) {
-                Icon(Lucide.SkipBack, stringResource(R.string.player_previous), Modifier.size(24.dp))
+            IconButton(onClick = controls::previous, modifier = Modifier.size(56.dp)) {
+                Icon(Lucide.SkipBack, stringResource(R.string.player_previous), Modifier.size(28.dp))
             }
             IconButton(onClick = controls::playPause, modifier = Modifier.size(64.dp), variant = ButtonVariant.DEFAULT, shape = CircleShape) {
-                if (state.isPlaying) {
-                    Icon(Lucide.Pause, stringResource(R.string.player_pause), Modifier.size(26.dp))
-                } else {
-                    Icon(Lucide.Play, stringResource(R.string.player_play), Modifier.size(26.dp))
-                }
+                PlayPauseIcon(state, 26.dp)
             }
-            IconButton(onClick = controls::next, enabled = state.hasNext) {
-                Icon(Lucide.SkipForward, stringResource(R.string.player_next), Modifier.size(24.dp))
+            IconButton(onClick = controls::next, modifier = Modifier.size(56.dp), enabled = state.hasNext) {
+                Icon(Lucide.SkipForward, stringResource(R.string.player_next), Modifier.size(28.dp))
             }
             IconButton(onClick = controls::cycleRepeat, pressed = state.repeatMode != Player.REPEAT_MODE_OFF) {
                 when (state.repeatMode) {
@@ -289,12 +301,14 @@ fun PlayerContent(
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
+            .then(pull.drag)
+            .background(background)
             .background(Brush.verticalGradient(0f to tint.copy(alpha = 0.32f), 0.75f to background))
             .safeDrawingPadding(),
     ) {
         val sideBySide = maxWidth > maxHeight && maxWidth >= 600.dp
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize().then(pull.shift).padding(horizontal = 24.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -337,7 +351,7 @@ fun PlayerContent(
                         if (read) {
                             page(Modifier.fillMaxSize())
                         } else {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { cover(end, Modifier) }
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { cover(end, if (end == null) skip.drag.then(skip.shift) else Modifier) }
                         }
                     }
                     Column(
@@ -357,10 +371,10 @@ fun PlayerContent(
                         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                     ) {
                         if (read) {
-                            NowPlayingTitle(state, sides.current)
+                            NowPlayingTitle(state, sides.current, onArtist, onAlbum)
                             page(Modifier.weight(1f))
                         } else {
-                            cover(end, Modifier.weight(1f, fill = false))
+                            cover(end, Modifier.weight(1f, fill = false).then(if (end == null) skip.drag.then(skip.shift) else Modifier))
                             words(end)
                         }
                     }
@@ -373,7 +387,7 @@ fun PlayerContent(
 }
 
 @Composable
-private fun NowPlayingTitle(state: PlayerUiState, side: String?) {
+private fun NowPlayingTitle(state: PlayerUiState, side: String?, onArtist: (() -> Unit)?, onAlbum: (() -> Unit)?) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (side != null) {
             Text(
@@ -389,15 +403,30 @@ private fun NowPlayingTitle(state: PlayerUiState, side: String?) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            listOf(state.artist, state.album).filter { it.isNotBlank() }.joinToString(" · "),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (state.artist.isNotBlank()) {
+            Byline(state.artist, MaterialTheme.typography.titleMedium, MaterialTheme.colorScheme.onSurface, stringResource(R.string.genre_open_artist), onArtist)
+        }
+        if (state.album.isNotBlank()) {
+            Byline(state.album, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.search_home_open), onAlbum)
+        }
     }
+}
+
+/** The artist or the album of the track: a press opens its page, when it has one. */
+@Composable
+private fun Byline(text: String, style: TextStyle, color: Color, label: String, onClick: (() -> Unit)?) {
+    Text(
+        text,
+        style = style,
+        color = color,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = label, role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    )
 }
 
 @Composable

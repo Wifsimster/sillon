@@ -12,6 +12,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,8 +30,6 @@ import ovh.battistella.sillon.data.rating.RatingStore
 import ovh.battistella.sillon.data.rating.ServerRatings
 import ovh.battistella.sillon.data.settings.SettingsStore
 import ovh.battistella.sillon.playback.mystery.MysteryMask
-import javax.inject.Inject
-import javax.inject.Singleton
 
 data class PlayerUiState(
     val isConnected: Boolean = false,
@@ -40,6 +40,7 @@ data class PlayerUiState(
     val artworkUri: String? = null,
     val albumKey: String? = null,
     val isPlaying: Boolean = false,
+    /** Asked to play, waiting for the music to load. */
     val isBuffering: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
@@ -204,7 +205,7 @@ class PlaybackConnection @Inject constructor(
     }
 
     fun playPause() = withController {
-        if (isPlaying) {
+        if (isPlaying || isLoadingToPlay) {
             pause()
         } else {
             if (playbackState == Player.STATE_IDLE) prepare()
@@ -260,7 +261,7 @@ class PlaybackConnection @Inject constructor(
             artworkUri = metadata?.artworkUri?.toString(),
             albumKey = metadata?.extras?.getString(MediaItems.EXTRA_ALBUM_KEY)?.takeUnless { MysteryMask.isMasked(item) },
             isPlaying = c.isPlaying,
-            isBuffering = c.playbackState == Player.STATE_BUFFERING,
+            isBuffering = c.isLoadingToPlay,
             positionMs = c.currentPosition.coerceAtLeast(0),
             durationMs = c.duration.let { if (it == C.TIME_UNSET) 0L else it },
             hasNext = c.hasNextMediaItem(),
@@ -273,6 +274,8 @@ class PlaybackConnection @Inject constructor(
             s.albumKey?.takeIf { s.isPlaying }?.let { PlayingAlbum(it, s.album, s.artist) }
         }
     }
+
+    private val Player.isLoadingToPlay: Boolean get() = playWhenReady && playbackState == Player.STATE_BUFFERING
 
     companion object {
         const val ACTION_RATE = "ovh.battistella.sillon.RATE"

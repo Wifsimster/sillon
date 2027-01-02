@@ -491,4 +491,14 @@
     <string name="update_notes">Nouveautés</string>
     <string name="update_dismiss">Masquer cette version</string>
     <string name="update_install_failed">L\'installateur n\'a pas pu s\'ouvrir.</string>
+    <string name="error_unreachable">Ton serveur est injoignable. Vérifie ta connexion, puis réessaie.</string>
+    <string name="queue_track_options_of">Options de %1$s</string>
+    <string name="length_minutes">%1$d min</string>
+    <string name="length_hours">%1$d h %2$02d min</string>
+    <string name="download_remove_title">Retirer ce téléchargement ?</string>
+    <string name="download_remove_body">La musique reste sur ton serveur. Sans connexion, elle ne se lira plus sur ce téléphone.</string>
+    <string name="download_remove_confirm">Retirer</string>
+    <string name="sign_out_title">Se déconnecter ?</string>
+    <string name="sign_out_body">Il faudra te reconnecter pour écouter ta musique.</string>
+    <string name="loading">Chargement</string>
 </resources>

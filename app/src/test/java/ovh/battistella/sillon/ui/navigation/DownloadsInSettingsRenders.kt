@@ -92,7 +92,7 @@ class DownloadsInSettingsRenders {
         save(
             capture {
                 CompositionLocalProvider(LocalOpenDownloads provides {}) {
-                    LoadContent(Load.Failed("Unable to resolve host"), onRetry = {}) {}
+                    LoadContent(Load.Failed("Unable to resolve host", unreachable = true), onRetry = {}) {}
                 }
             },
             "offline-$PHASE-$lang.png",

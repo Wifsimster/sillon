@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +35,7 @@ import ovh.battistella.sillon.ui.components.Artwork
 import ovh.battistella.sillon.ui.components.Load
 import ovh.battistella.sillon.ui.components.LoadContent
 import ovh.battistella.sillon.ui.components.Message
+import ovh.battistella.sillon.ui.components.TileGridSkeleton
 import ovh.battistella.sillon.ui.components.Wear
 import ovh.battistella.sillon.ui.kit.IconButton
 import ovh.battistella.sillon.ui.kit.Lucide
@@ -90,7 +94,7 @@ private fun SectionGridScreen(
             )
         },
     ) { padding ->
-        LoadContent(state, onRetry = onRetry, modifier = Modifier.padding(padding)) { ui ->
+        LoadContent(state, onRetry = onRetry, modifier = Modifier.padding(padding), loading = { TileGridSkeleton(it, round) }) { ui ->
             val tiles = ui.tiles
             when {
                 tiles == null -> Message(stringResource(R.string.library_no_music), Modifier.padding(padding))
@@ -118,8 +122,10 @@ fun TileGrid(
     contentPadding: PaddingValues = PaddingValues(),
     header: (@Composable () -> Unit)? = null,
     wear: (String) -> Wear? = { null },
+    state: LazyGridState = rememberLazyGridState(),
 ) {
     LazyVerticalGrid(
+        state = state,
         columns = GridCells.Adaptive(minSize = 140.dp),
         modifier = modifier,
         contentPadding = PaddingValues(
@@ -137,6 +143,7 @@ fun TileGrid(
         items(tiles, key = { it.key }) { tile ->
             Column(
                 modifier = Modifier
+                    .clip(MaterialTheme.shapes.large)
                     .clickable { onClick(tile.key) }
                     .padding(8.dp),
                 horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
@@ -162,6 +169,8 @@ fun TileGrid(
                         it,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

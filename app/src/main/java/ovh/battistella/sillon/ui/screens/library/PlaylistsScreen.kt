@@ -23,6 +23,7 @@ import ovh.battistella.sillon.R
 import ovh.battistella.sillon.ui.components.Load
 import ovh.battistella.sillon.ui.components.LoadContent
 import ovh.battistella.sillon.ui.components.Message
+import ovh.battistella.sillon.ui.components.TileGridSkeleton
 import ovh.battistella.sillon.ui.kit.Button
 import ovh.battistella.sillon.ui.kit.ButtonVariant
 import ovh.battistella.sillon.ui.kit.Dialog
@@ -48,7 +49,7 @@ fun PlaylistsScreen(
             )
         },
     ) { padding ->
-        LoadContent(state, onRetry = viewModel::load, modifier = Modifier.padding(padding)) { playlists ->
+        LoadContent(state, onRetry = viewModel::load, modifier = Modifier.padding(padding), loading = { TileGridSkeleton(it) }) { playlists ->
             if (playlists.isEmpty()) {
                 Message(stringResource(R.string.playlists_empty), Modifier.padding(padding))
             } else {
