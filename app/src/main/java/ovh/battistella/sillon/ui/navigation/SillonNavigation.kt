@@ -71,7 +71,9 @@ import ovh.battistella.sillon.ui.screens.library.LocalOpenSettings
 import ovh.battistella.sillon.ui.screens.library.LocalOpenTogether
 import ovh.battistella.sillon.ui.screens.library.PlaylistScreen
 import ovh.battistella.sillon.ui.screens.library.PlaylistsScreen
+import ovh.battistella.sillon.ui.screens.listen.ListenRecentViewModel
 import ovh.battistella.sillon.ui.screens.listen.ListenScreen
+import ovh.battistella.sillon.ui.screens.listen.RecentSection
 import ovh.battistella.sillon.ui.screens.player.PlayerScreen
 import ovh.battistella.sillon.ui.screens.player.PlayerViewModel
 import ovh.battistella.sillon.ui.screens.search.GenreScreen
@@ -180,7 +182,7 @@ private fun LibraryNavHost() {
 
     Scaffold(
         bottomBar = {
-            if (!onPlayerScreen) {
+            AnimatedVisibility(!onPlayerScreen, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
                 Column(Modifier.background(MaterialTheme.colorScheme.background)) {
                     AnimatedVisibility(
                         visible = resumed != null,
@@ -206,6 +208,7 @@ private fun LibraryNavHost() {
                             onOpen = { navController.navigate(Routes.PLAYER) { launchSingleTop = true } },
                             onPlayPause = playerViewModel::playPause,
                             onNext = playerViewModel::next,
+                            onPrevious = playerViewModel::previous,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
@@ -239,13 +242,28 @@ private fun LibraryNavHost() {
                 LocalOpenTogether provides openTogether,
                 LocalOpenActivity provides { navController.navigate(Routes.ACTIVITY) { launchSingleTop = true } },
             ) {
-                NavHost(navController = navController, startDestination = START_DESTINATION) {
+                NavHost(
+                    navController = navController,
+                    startDestination = START_DESTINATION,
+                    enterTransition = { Motion.enter(this) },
+                    exitTransition = { Motion.exit(this) },
+                    popEnterTransition = { Motion.popEnter(this) },
+                    popExitTransition = { Motion.popExit(this) },
+                ) {
                     composable(Routes.LISTEN) {
+                        val recent: ListenRecentViewModel = hiltViewModel()
+                        val recentAlbums by recent.albums.collectAsStateWithLifecycle()
+                        val online by recent.online.collectAsStateWithLifecycle()
                         ListenScreen(
                             onFiveStarsList = { navController.navigate(Routes.FIVE_STARS) },
                             contentPadding = bottom,
                             update = updateNotice?.let { found ->
                                 { UpdateCard(found, onDownload = updates::download, onDismiss = updates::dismiss) }
+                            },
+                            recent = recentAlbums.takeIf { it.isNotEmpty() }?.let { albums ->
+                                {
+                                    RecentSection(albums, onAlbum = { if (online) openAlbum(it) else navController.navigate(Routes.downloadedAlbum(it)) })
+                                }
                             },
                         )
                     }
@@ -296,7 +314,7 @@ private fun LibraryNavHost() {
                         ArtistScreen(onAlbum = openAlbum, onBack = back, contentPadding = bottom)
                     }
                     composable(Routes.ALBUM, arguments = keyArg) {
-                        AlbumScreen(onBack = back, contentPadding = bottom)
+                        AlbumScreen(onBack = back, contentPadding = bottom, onArtist = openArtist)
                     }
                     composable(Routes.FIVE_STARS) {
                         FiveStarsScreen(onBack = back, contentPadding = bottom)
@@ -324,7 +342,15 @@ private fun LibraryNavHost() {
                         ActivityScreen(onBack = back, contentPadding = bottom)
                     }
                     composable(Routes.PLAYER) {
-                        PlayerScreen(onClose = back, onTogether = openTogether)
+                        val leaveFor: (String) -> Unit = { route ->
+                            navController.navigate(route) { popUpTo(Routes.PLAYER) { inclusive = true } }
+                        }
+                        PlayerScreen(
+                            onClose = back,
+                            onTogether = openTogether,
+                            onArtist = { leaveFor(Routes.artist(it)) },
+                            onAlbum = { leaveFor(Routes.album(it)) },
+                        )
                     }
                 }
             }

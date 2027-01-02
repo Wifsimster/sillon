@@ -164,7 +164,7 @@ private fun RadioCard(title: String, enabled: Boolean, loading: Boolean, onClick
 }
 
 /** Lets the row scroll from one screen edge to the other, past the page's side margins. */
-private fun Modifier.bleedRow(margin: Dp = 16.dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.bleedRow(margin: Dp = 16.dp): Modifier = layout { measurable, constraints ->
     val extra = (margin * 2).roundToPx()
     val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + extra))
     layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }

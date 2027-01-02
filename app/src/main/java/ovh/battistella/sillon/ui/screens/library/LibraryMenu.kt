@@ -29,6 +29,7 @@ import ovh.battistella.sillon.activity.ServerActivityWatch
 import ovh.battistella.sillon.data.network.NetworkMonitor
 import ovh.battistella.sillon.data.plex.PlexDirectory
 import ovh.battistella.sillon.data.repository.PlexRepository
+import ovh.battistella.sillon.ui.components.ConfirmDialog
 import ovh.battistella.sillon.ui.kit.DropdownMenu
 import ovh.battistella.sillon.ui.kit.DropdownMenuItem
 import ovh.battistella.sillon.ui.kit.IconButton
@@ -103,6 +104,16 @@ fun LibraryMenu(
     activity: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    if (leaving) {
+        ConfirmDialog(
+            title = stringResource(R.string.sign_out_title),
+            body = stringResource(R.string.sign_out_body),
+            confirm = stringResource(R.string.action_sign_out),
+            onDismiss = { leaving = false },
+            onConfirm = onSignOut,
+        )
+    }
 
     IconButton(onClick = { open = true }) {
         Icon(Lucide.EllipsisVertical, contentDescription = stringResource(R.string.action_more))
@@ -165,7 +176,7 @@ fun LibraryMenu(
                 icon = Lucide.LogOut,
             onClick = {
                 open = false
-                onSignOut()
+                leaving = true
             },
         )
     }

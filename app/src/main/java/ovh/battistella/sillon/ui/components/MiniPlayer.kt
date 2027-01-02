@@ -1,5 +1,6 @@
 package ovh.battistella.sillon.ui.components
 
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,16 +34,19 @@ fun MiniPlayer(
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    onPrevious: (() -> Unit)? = null,
 ) {
     val openLabel = stringResource(R.string.player_open)
-    Card(modifier.fillMaxWidth(), onClick = onOpen, onClickLabel = openLabel, shape = MaterialTheme.shapes.medium) {
+    val skip = rememberSwipe(Orientation.Horizontal, onBackward = onNext.takeIf { state.hasNext }, onForward = onPrevious)
+    val open = rememberSwipe(Orientation.Vertical, onBackward = onOpen, threshold = 32.dp)
+    Card(modifier.fillMaxWidth().then(skip.drag).then(open.drag), onClick = onOpen, onClickLabel = openLabel, shape = MaterialTheme.shapes.medium) {
         Row(
             modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(state.artworkUri, Modifier.size(44.dp), cornerRadius = 6.dp)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clipToBounds().then(skip.shift)) {
                 Text(state.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     state.artist,
@@ -52,11 +57,7 @@ fun MiniPlayer(
                 )
             }
             IconButton(onClick = onPlayPause) {
-                if (state.isPlaying) {
-                    Icon(Lucide.Pause, stringResource(R.string.player_pause))
-                } else {
-                    Icon(Lucide.Play, stringResource(R.string.player_play))
-                }
+                PlayPauseIcon(state)
             }
             IconButton(onClick = onNext, enabled = state.hasNext) {
                 Icon(Lucide.SkipForward, stringResource(R.string.player_next))

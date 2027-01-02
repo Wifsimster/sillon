@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -69,6 +72,8 @@ fun SearchScreen(
     val order by viewModel.order.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val words = searchWords()
+    val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val bottom = maxOf(contentPadding.calculateBottomPadding(), ime)
 
     val lines = remember(page, filter, tracks, order) {
         val lines = page.lines(filter)
@@ -115,7 +120,7 @@ fun SearchScreen(
                 // Without a connection the album page can't load: the downloaded copy opens instead.
                 onAlbum = if (home.online) onAlbum else onDownloadedAlbum,
                 onPlayAlbum = viewModel::playAlbum,
-                contentPadding = contentPadding,
+                contentPadding = PaddingValues(bottom = bottom),
                 onArtists = onArtists,
                 onAlbums = onAlbums,
                 onGenre = onGenre,
@@ -156,7 +161,7 @@ fun SearchScreen(
             art = { hit, modifier ->
                 Artwork(viewModel.artworkUrl(hit.entry), modifier, cornerRadius = if (hit.entry.kind == SearchKind.ARTIST) 999.dp else 6.dp)
             },
-            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
+            contentPadding = PaddingValues(bottom = bottom + 16.dp),
             playing = nowPlaying.currentKey,
             header = if (filter == SearchKind.TRACK && lines.size > 1) {
                 {

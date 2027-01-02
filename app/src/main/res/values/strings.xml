@@ -487,4 +487,14 @@
     <string name="update_notes">What\'s new</string>
     <string name="update_dismiss">Hide this version</string>
     <string name="update_install_failed">The installer couldn\'t be opened.</string>
+    <string name="error_unreachable">Your server can\'t be reached. Check your connection, then try again.</string>
+    <string name="queue_track_options_of">Options for %1$s</string>
+    <string name="length_minutes">%1$d min</string>
+    <string name="length_hours">%1$d h %2$02d min</string>
+    <string name="download_remove_title">Remove this download?</string>
+    <string name="download_remove_body">The music stays on your server. Without a connection, it won\'t play on this phone.</string>
+    <string name="download_remove_confirm">Remove</string>
+    <string name="sign_out_title">Sign out?</string>
+    <string name="sign_out_body">You\'ll need to sign in again to listen to your music.</string>
+    <string name="loading">Loading</string>
 </resources>

@@ -1,5 +1,6 @@
 package ovh.battistella.sillon.ui.screens.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +23,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,8 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,15 +51,19 @@ import ovh.battistella.sillon.data.sort.TrackOrder
 import ovh.battistella.sillon.data.sort.sortedBy
 import ovh.battistella.sillon.playback.Side
 import ovh.battistella.sillon.ui.components.Artwork
+import ovh.battistella.sillon.ui.components.ConfirmDialog
 import ovh.battistella.sillon.ui.components.IconTooltip
 import ovh.battistella.sillon.ui.components.Load
 import ovh.battistella.sillon.ui.components.LoadContent
 import ovh.battistella.sillon.ui.components.PopularityBars
 import ovh.battistella.sillon.ui.components.RatingStars
+import ovh.battistella.sillon.ui.components.ScrolledTitle
 import ovh.battistella.sillon.ui.components.SleevedRecord
+import ovh.battistella.sillon.ui.components.TrackListSkeleton
 import ovh.battistella.sillon.ui.components.TrackSortAction
 import ovh.battistella.sillon.ui.components.Wear
 import ovh.battistella.sillon.ui.components.formatDuration
+import ovh.battistella.sillon.ui.components.totalLength
 import ovh.battistella.sillon.ui.kit.Button
 import ovh.battistella.sillon.ui.kit.ButtonVariant
 import ovh.battistella.sillon.ui.kit.IconButton
@@ -75,6 +84,7 @@ import ovh.battistella.sillon.ui.share.ShareSource
 fun AlbumScreen(
     onBack: () -> Unit,
     contentPadding: PaddingValues,
+    onArtist: ((String) -> Unit)? = null,
     viewModel: AlbumViewModel = hiltViewModel(),
 ) {
     val wear by viewModel.wear.collectAsStateWithLifecycle()
@@ -89,6 +99,7 @@ fun AlbumScreen(
         viewModel::setListenBySide,
         onShareCard = { album -> shareSource = album.shareSource(viewModel.key) },
         record = true,
+        onArtist = onArtist,
     )
     shareSource?.let { ShareCardSheet(it, onDismiss = { shareSource = null }) }
 }
@@ -124,6 +135,7 @@ fun TrackCollectionRoute(
     record: Boolean = false,
     onRemoveTrack: ((String) -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onArtist: ((String) -> Unit)? = null,
 ) {
     var adding by remember { mutableStateOf<List<String>?>(null) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -168,6 +180,7 @@ fun TrackCollectionRoute(
         onOrder = viewModel::setOrder,
         onAddToPlaylist = { adding = listOf(it) },
         onRemoveTrack = onRemoveTrack,
+        onArtist = onArtist,
     )
     adding?.let { PlaylistPicker(it, onDismiss = { adding = null }) }
 }
@@ -180,8 +193,10 @@ fun DownloadAction(status: DownloadStatus, onDownload: () -> Unit, onRemove: () 
         }
         status.isComplete -> {
             val label = stringResource(R.string.download_remove)
+            var asking by remember { mutableStateOf(false) }
+            if (asking) RemoveDownloadDialog(onDismiss = { asking = false }, onRemove = onRemove)
             IconTooltip(label) {
-                IconButton(onClick = onRemove) {
+                IconButton(onClick = { asking = true }) {
                     Icon(Lucide.CircleCheck, contentDescription = label)
                 }
             }
@@ -196,6 +211,15 @@ fun DownloadAction(status: DownloadStatus, onDownload: () -> Unit, onRemove: () 
         }
     }
 }
+
+@Composable
+fun RemoveDownloadDialog(onDismiss: () -> Unit, onRemove: () -> Unit) = ConfirmDialog(
+    title = stringResource(R.string.download_remove_title),
+    body = stringResource(R.string.download_remove_body),
+    confirm = stringResource(R.string.download_remove_confirm),
+    onDismiss = onDismiss,
+    onConfirm = onRemove,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -221,11 +245,14 @@ fun TrackCollectionScreen(
     onPlayAgain: ((String, Int) -> Unit)? = null,
     onAddToPlaylist: ((String) -> Unit)? = null,
     onRemoveTrack: ((String) -> Unit)? = null,
+    onArtist: ((String) -> Unit)? = null,
 ) {
+    val list = rememberLazyListState()
+    val pastHeader by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {},
+                title = { ScrolledTitle((state as? Load.Ready)?.value?.title.orEmpty(), shown = pastHeader) },
                 actions = {
                     val tracks = (state as? Load.Ready)?.value?.tracks.orEmpty()
                     if (onOrder != null && tracks.size > 1) {
@@ -249,8 +276,9 @@ fun TrackCollectionScreen(
             )
         },
     ) { padding ->
-        LoadContent(state, onRetry = onRetry, modifier = Modifier.padding(padding)) { album ->
+        LoadContent(state, onRetry = onRetry, modifier = Modifier.padding(padding), loading = { TrackListSkeleton(it) }) { album ->
             LazyColumn(
+                state = list,
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
             ) {
@@ -258,7 +286,7 @@ fun TrackCollectionScreen(
                 val sideToggle = onListenBySideChange?.takeIf { album.sides.isNotEmpty() && order == null }
                 item {
                     val spinning = record && playing && album.tracks.any { it.key == nowPlayingKey }
-                    AlbumHeader(album, wear, record, spinning, onPlay = { onPlay(null) }, onShuffle = onShuffle) {
+                    AlbumHeader(album, wear, record, spinning, onArtist, onPlay = { onPlay(null) }, onShuffle = onShuffle) {
                         if (sideToggle != null) ListenBySideChip(listenBySide, sideToggle)
                     }
                 }
@@ -290,6 +318,7 @@ fun TrackCollectionScreen(
                                 muted = oneStar,
                                 skipped = oneStar && skipOneStar,
                                 onLongClick = openMenu,
+                                onMenu = openMenu,
                             )
                         }
                         if (onQueueTrack != null) {
@@ -316,6 +345,7 @@ fun TrackRow(
     muted: Boolean = false,
     skipped: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    onMenu: (() -> Unit)? = null,
 ) {
     val skippedLabel = stringResource(R.string.track_skipped)
     val queueOptions = stringResource(R.string.queue_track_options)
@@ -353,8 +383,18 @@ fun TrackRow(
                 track.plays?.takeIf { it > 0 }?.let { PlayCount(it, Modifier.padding(end = 12.dp)) }
                 if (popularity != null) PopularityBars(popularity, Modifier.padding(end = 12.dp))
                 track.durationMs?.let { Text(formatDuration(it), style = MaterialTheme.typography.bodySmall) }
+                if (onMenu != null) {
+                    IconButton(onClick = onMenu) {
+                        Icon(
+                            Lucide.EllipsisVertical,
+                            contentDescription = stringResource(R.string.queue_track_options_of, track.title),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         },
+        endPadding = if (onMenu != null) 4.dp else 16.dp,
         // A 1-star track stays in the list, greyed, and still plays when touched.
         modifier = Modifier
             .combinedClickable(
@@ -408,6 +448,7 @@ private fun AlbumHeader(
     wear: Wear?,
     record: Boolean,
     spinning: Boolean,
+    onArtist: ((String) -> Unit)?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     extra: @Composable () -> Unit = {},
@@ -423,12 +464,30 @@ private fun AlbumHeader(
             Artwork(album.artworkUrl, Modifier.size(240.dp), cornerRadius = 12.dp, wear = wear)
         }
         Text(album.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        val subtitle = listOfNotNull(album.artist, album.year?.toString()).joinToString(" · ")
-        if (subtitle.isNotEmpty()) {
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        album.artist?.takeIf { it.isNotBlank() }?.let { artist ->
+            val open = album.artistKey?.let { key -> onArtist?.let { { it(key) } } }
+            Text(
+                artist,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .then(
+                        if (open != null) {
+                            Modifier.clickable(onClickLabel = stringResource(R.string.genre_open_artist), role = Role.Button, onClick = open)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            )
         }
         Text(
-            pluralStringResource(R.plurals.album_tracks, album.tracks.size, album.tracks.size),
+            listOfNotNull(
+                album.year?.toString(),
+                pluralStringResource(R.plurals.album_tracks, album.tracks.size, album.tracks.size),
+                totalLength(album.tracks.sumOf { it.durationMs ?: 0L }),
+            ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -1,5 +1,9 @@
 package ovh.battistella.sillon.ui.components
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import ovh.battistella.sillon.R
+
 fun formatDuration(ms: Long): String {
     val totalSeconds = (ms / 1_000).coerceAtLeast(0)
     val hours = totalSeconds / 3_600
@@ -9,5 +13,15 @@ fun formatDuration(ms: Long): String {
         "%d:%02d:%02d".format(hours, minutes, seconds)
     } else {
         "%d:%02d".format(minutes, seconds)
+    }
+}
+
+@Composable
+fun totalLength(ms: Long): String? {
+    val minutes = (ms + 30_000) / 60_000
+    return when {
+        minutes <= 0 -> null
+        minutes < 60 -> stringResource(R.string.length_minutes, minutes)
+        else -> stringResource(R.string.length_hours, minutes / 60, minutes % 60)
     }
 }

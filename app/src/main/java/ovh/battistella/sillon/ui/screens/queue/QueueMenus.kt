@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -76,14 +77,16 @@ fun TrackQueueMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         row { open = true }
-        QueueMenu(
-            open,
-            canPlayNext,
-            onDismiss = { open = false },
-            onQueue = onQueue,
-            onAddToPlaylist = onAddToPlaylist,
-            remove = onRemoveFromPlaylist?.let { R.string.playlist_remove to it },
-        )
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp)) {
+            QueueMenu(
+                open,
+                canPlayNext,
+                onDismiss = { open = false },
+                onQueue = onQueue,
+                onAddToPlaylist = onAddToPlaylist,
+                remove = onRemoveFromPlaylist?.let { R.string.playlist_remove to it },
+            )
+        }
     }
 }
 

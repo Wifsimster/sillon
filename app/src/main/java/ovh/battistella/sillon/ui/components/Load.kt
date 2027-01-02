@@ -14,14 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import java.io.IOException
 import ovh.battistella.sillon.R
+import ovh.battistella.sillon.data.plex.PlexHttpException
 import ovh.battistella.sillon.ui.kit.Button
 import ovh.battistella.sillon.ui.kit.ButtonVariant
 import ovh.battistella.sillon.ui.kit.Spinner
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
-    data class Failed(val message: String) : Load<Nothing>
+    data class Failed(val message: String, val unreachable: Boolean = false) : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
 }
 
@@ -31,21 +33,23 @@ sealed interface Load<out T> {
  */
 val LocalOpenDownloads = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-fun Throwable.toFailed(): Load.Failed = Load.Failed(message ?: javaClass.simpleName)
+fun Throwable.toFailed(): Load.Failed =
+    Load.Failed(message ?: javaClass.simpleName, unreachable = this is IOException && this !is PlexHttpException)
 
 @Composable
 fun <T> LoadContent(
     load: Load<T>,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    loading: (@Composable (Modifier) -> Unit)? = null,
     content: @Composable (T) -> Unit,
 ) {
     when (load) {
-        Load.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Load.Loading -> if (loading != null) loading(modifier) else Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Spinner()
         }
         is Load.Failed -> Message(
-            text = stringResource(R.string.error_generic, load.message),
+            text = if (load.unreachable) stringResource(R.string.error_unreachable) else stringResource(R.string.error_generic, load.message),
             modifier = modifier,
             action = stringResource(R.string.action_retry) to onRetry,
             secondary = LocalOpenDownloads.current?.let { stringResource(R.string.action_open_downloads) to it },
