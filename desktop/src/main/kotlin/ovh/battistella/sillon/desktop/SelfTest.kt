@@ -20,6 +20,7 @@ import javax.sound.sampled.AudioSystem
 import kotlinx.coroutines.runBlocking
 import ovh.battistella.sillon.data.plex.PlexJson
 import ovh.battistella.sillon.data.plex.PlexResponse
+import ovh.battistella.sillon.data.update.Changelog
 import ovh.battistella.sillon.desktop.platform.DesktopPrefs
 import ovh.battistella.sillon.desktop.platform.DesktopStorage
 import ovh.battistella.sillon.desktop.platform.WindowChrome
@@ -27,7 +28,6 @@ import ovh.battistella.sillon.desktop.player.Mpv
 import ovh.battistella.sillon.desktop.player.PlayerEngine
 import ovh.battistella.sillon.desktop.ui.components.SillonMark
 import ovh.battistella.sillon.desktop.ui.theme.SillonTheme
-import ovh.battistella.sillon.desktop.update.Changelog
 import ovh.battistella.sillon.desktop.update.UpdateInstaller
 import ovh.battistella.sillon.playback.PlayableTrack
 import ovh.battistella.sillon.playback.StreamUrls

@@ -122,12 +122,13 @@ smaller on a computer (`LocalCompact`), and keep 48 dp touch targets on a phone.
 
 - **One action first.** *Listen* opens on Shuffle, the largest card; the other
   mixes follow in an even grid of equal tiles, then the radios.
-- **Labels rather than mute icons.** The phone's player keeps the output and the
-  queue in its header; the track radio, the share card and *Listen together* are
-  named entries of the *More options* menu. An icon alone has a content
+- **Labels rather than mute icons.** The phone's player keeps the lyrics (when
+  there are some), the output and the queue in its header; *Add to playlist*, the
+  track radio, the share card and *Listen together* are named entries of the *More options* menu. An icon alone has a content
   description, and a tooltip on a computer.
 - **Controls never leave the screen.** In the player the cover gives way: it
-  shrinks on a small phone, and in landscape it sits beside the controls.
+  shrinks on a small phone, and in landscape it sits beside the controls. Lyrics
+  take the cover's place, never the controls'.
 - **Settings are rows.** A choice between several values is one row showing the
   current one, which opens a dialog on the phone and a menu on a computer.
 - **Browse from Search.** On the phone, *Artists* and *Albums* open from the top
@@ -137,6 +138,8 @@ smaller on a computer (`LocalCompact`), and keep 48 dp touch targets on a phone.
   results then join in. The best match comes first, then artists, albums, tracks,
   playlists and genres, with a filter for each. Recent searches stay on the
   device. Offline, a phone searches its downloads.
+- **A new version is a card, not an interruption.** On the phone it sits at the top
+  of *Listen*, with one main button and a cross that hides that version.
 - **Edges line up.** Titles, cards and covers share the same left edge.
 
 ## Shape and motion

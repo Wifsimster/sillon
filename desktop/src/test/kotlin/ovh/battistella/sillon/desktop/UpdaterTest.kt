@@ -21,14 +21,14 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import ovh.battistella.sillon.data.update.Changelog
+import ovh.battistella.sillon.data.update.UpdateFeed
+import ovh.battistella.sillon.data.update.Versions
 import ovh.battistella.sillon.desktop.platform.DesktopPrefs
 import ovh.battistella.sillon.desktop.platform.DesktopStorage
-import ovh.battistella.sillon.desktop.update.Changelog
-import ovh.battistella.sillon.desktop.update.UpdateFeed
 import ovh.battistella.sillon.desktop.update.UpdateInstaller
 import ovh.battistella.sillon.desktop.update.UpdateState
 import ovh.battistella.sillon.desktop.update.Updater
-import ovh.battistella.sillon.desktop.update.Versions
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -113,7 +113,7 @@ class UpdaterTest {
     )
 
     private fun updater(current: String, canInstall: Boolean = true) = Updater(
-        feed = UpdateFeed(OkHttpClient(), server.url("/repo/")),
+        feed = UpdateFeed(OkHttpClient(), UpdateFeed.WINDOWS_INSTALLER, UpdateFeed.WINDOWS_CHECKSUMS, server.url("/repo/")),
         client = OkHttpClient(),
         prefs = prefs,
         currentVersion = current,

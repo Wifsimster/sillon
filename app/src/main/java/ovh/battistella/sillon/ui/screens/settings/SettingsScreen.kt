@@ -134,6 +134,7 @@ fun SettingsScreen(
     onTheme: () -> Unit = {},
     /** The listening cache settings, shown with the downloads; the app passes [ListeningCacheSection]. */
     listeningCache: @Composable () -> Unit = {},
+    updates: (@Composable () -> Unit)? = null,
 ) {
     val wifiQuality by viewModel.wifiQuality.collectAsStateWithLifecycle()
     val mobileQuality by viewModel.mobileQuality.collectAsStateWithLifecycle()
@@ -263,6 +264,7 @@ fun SettingsScreen(
                     )
                 }
             }
+            if (updates != null) item { updates() }
         }
     }
 }

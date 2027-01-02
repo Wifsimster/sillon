@@ -178,6 +178,20 @@ class PlexApiTest {
     }
 
     @Test
+    fun `creating a playlist sends its tracks and gives back its key`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"MediaContainer": {"Metadata": [{"ratingKey": "88", "title": "Evening"}]}}"""))
+        server.enqueue(MockResponse().setBody(""))
+        val endpoint = ServerEndpoint(server.url("/").toString(), "t")
+
+        assertEquals("88", api.createPlaylist("c", endpoint, "m1", "Evening", "1,2"))
+        assertNull(api.createPlaylist("c", endpoint, "m1", "Evening", "1"))
+
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("Evening", url.queryParameter("title"))
+        assertEquals("server://m1/com.plexapp.plugins.library/library/metadata/1,2", url.queryParameter("uri"))
+    }
+
+    @Test
     fun `five-star tracks are filtered by the server and checked again here`() = runTest {
         server.enqueue(
             MockResponse().setBody(

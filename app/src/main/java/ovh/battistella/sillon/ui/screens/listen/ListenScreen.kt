@@ -58,6 +58,7 @@ fun ListenScreen(
     neverPlayed: NeverPlayedViewModel = hiltViewModel(),
     mystery: MysteryViewModel = hiltViewModel(),
     radios: ListenRadiosViewModel = hiltViewModel(),
+    update: (@Composable () -> Unit)? = null,
 ) {
     val online by viewModel.online.collectAsStateWithLifecycle()
     val offline by viewModel.offline.collectAsStateWithLifecycle()
@@ -173,6 +174,7 @@ fun ListenScreen(
             if (!online) {
                 item(key = "offline") { OfflineBanner(nothingDownloaded = offline.tracks == 0) }
             }
+            if (update != null) item(key = "update") { update() }
             item(key = "shuffle") {
                 ShuffleHero(
                     subtitle = stringResource(

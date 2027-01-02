@@ -83,6 +83,10 @@ import ovh.battistella.sillon.ui.screens.settings.SettingsScreen
 import ovh.battistella.sillon.ui.screens.settings.ThemeScreen
 import ovh.battistella.sillon.ui.screens.signin.SignInScreen
 import ovh.battistella.sillon.ui.screens.together.TogetherScreen
+import ovh.battistella.sillon.ui.screens.update.UpdateCard
+import ovh.battistella.sillon.ui.screens.update.UpdateViewModel
+import ovh.battistella.sillon.ui.screens.update.UpdateWatch
+import ovh.battistella.sillon.ui.screens.update.UpdatesSection
 
 @Composable
 fun SillonRoot(viewModel: RootViewModel = hiltViewModel()) {
@@ -154,6 +158,9 @@ private fun LibraryNavHost() {
     LaunchedEffect(destination?.route) {
         destination?.route?.takeIf { route -> tabs.any { it.route == route } }?.let { currentTab = it }
     }
+    val updates: UpdateViewModel = hiltViewModel()
+    UpdateWatch(updates)
+    val updateNotice by updates.notice.collectAsStateWithLifecycle()
     val continuity: ContinuityViewModel = hiltViewModel()
     val resumed by continuity.notice.collectAsStateWithLifecycle()
     var shownResumed by remember { mutableStateOf(resumed) }
@@ -234,7 +241,13 @@ private fun LibraryNavHost() {
             ) {
                 NavHost(navController = navController, startDestination = START_DESTINATION) {
                     composable(Routes.LISTEN) {
-                        ListenScreen(onFiveStarsList = { navController.navigate(Routes.FIVE_STARS) }, contentPadding = bottom)
+                        ListenScreen(
+                            onFiveStarsList = { navController.navigate(Routes.FIVE_STARS) },
+                            contentPadding = bottom,
+                            update = updateNotice?.let { found ->
+                                { UpdateCard(found, onDownload = updates::download, onDismiss = updates::dismiss) }
+                            },
+                        )
                     }
                     composable(Routes.ARTISTS) { ArtistsScreen(onArtist = openArtist, onBack = back, contentPadding = bottom) }
                     composable(Routes.ALBUMS) { AlbumsScreen(onAlbum = openAlbum, onBack = back, contentPadding = bottom) }
@@ -298,6 +311,7 @@ private fun LibraryNavHost() {
                             contentPadding = bottom,
                             onTheme = { navController.navigate(Routes.THEME) { launchSingleTop = true } },
                             listeningCache = { ListeningCacheSection() },
+                            updates = { UpdatesSection(updates) },
                         )
                     }
                     composable(Routes.THEME) {

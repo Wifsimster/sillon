@@ -1,4 +1,4 @@
-package ovh.battistella.sillon.desktop.update
+package ovh.battistella.sillon.data.update
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -104,6 +104,8 @@ private data class GithubRelease(
 
 class UpdateFeed(
     private val client: OkHttpClient,
+    private val installer: String,
+    private val checksums: String,
     private val base: HttpUrl = DEFAULT.toHttpUrl(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -120,20 +122,22 @@ class UpdateFeed(
             .build()
         val found = json.decodeFromString(GithubRelease.serializer(), client.fetch(request))
         if (found.draft || found.prerelease || Versions.parse(found.tag) == null) return null
-        val installer = found.assets.firstOrNull { it.name == INSTALLER }
+        val installer = found.assets.firstOrNull { it.name == this.installer }
         return Release(
             version = found.tag.removePrefix("v"),
             notes = found.body.orEmpty(),
             pageUrl = found.pageUrl,
             installerUrl = installer?.url?.takeIf { it.startsWith("https://") || base.scheme == "http" },
-            checksumUrl = found.assets.firstOrNull { it.name == CHECKSUMS }?.url,
+            checksumUrl = found.assets.firstOrNull { it.name == checksums }?.url,
             installerSize = installer?.size ?: 0,
         )
     }
 
     companion object {
         const val DEFAULT = "https://api.github.com/repos/Wifsimster/sillon/"
-        const val INSTALLER = "Sillon-windows-x64.msi"
-        const val CHECKSUMS = "SHA256SUMS-windows.txt"
+        const val WINDOWS_INSTALLER = "Sillon-windows-x64.msi"
+        const val WINDOWS_CHECKSUMS = "SHA256SUMS-windows.txt"
+        const val ANDROID_INSTALLER = "app-release.apk"
+        const val ANDROID_CHECKSUMS = "SHA256SUMS.txt"
     }
 }

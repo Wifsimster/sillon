@@ -28,9 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,12 +67,14 @@ import ovh.battistella.sillon.ui.kit.DropdownMenu
 import ovh.battistella.sillon.ui.kit.DropdownMenuItem
 import ovh.battistella.sillon.ui.kit.IconButton
 import ovh.battistella.sillon.ui.kit.Lucide
+import ovh.battistella.sillon.ui.kit.LyricsLines
 import ovh.battistella.sillon.ui.kit.Slider
 import ovh.battistella.sillon.ui.kit.Spinner
 import ovh.battistella.sillon.ui.screens.mystery.MysteryCover
 import ovh.battistella.sillon.ui.screens.mystery.MysteryHiddenActions
 import ovh.battistella.sillon.ui.screens.mystery.MysteryReveal
 import ovh.battistella.sillon.ui.screens.mystery.MysteryRevealedActions
+import ovh.battistella.sillon.ui.screens.playlist.PlaylistPicker
 import ovh.battistella.sillon.ui.screens.queue.QueueSheet
 import ovh.battistella.sillon.ui.share.ShareCardSheet
 import ovh.battistella.sillon.ui.share.ShareSource
@@ -108,11 +112,14 @@ fun PlayerScreen(
     val wear by viewModel.wear.collectAsStateWithLifecycle()
     val sides by viewModel.sides.collectAsStateWithLifecycle()
     val rating by viewModel.rating.collectAsStateWithLifecycle()
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val together by viewModel.together.collectAsStateWithLifecycle()
     val output by outputViewModel.output.collectAsStateWithLifecycle()
     val notice by outputViewModel.notice.collectAsStateWithLifecycle()
     var choosingOutput by remember { mutableStateOf(false) }
     var showingQueue by remember { mutableStateOf(false) }
+    var showingLyrics by rememberSaveable { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.radioMessages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
@@ -135,7 +142,12 @@ fun PlayerScreen(
         onOutput = { choosingOutput = true },
         onNoticeSeen = outputViewModel::noticeSeen,
         onQueue = { showingQueue = true },
+        lyrics = lyrics,
+        lyricsShown = showingLyrics,
+        onLyrics = { showingLyrics = it },
+        onAddToPlaylist = { adding = it },
     )
+    adding?.let { PlaylistPicker(listOf(it), onDismiss = { adding = null }) }
     if (choosingOutput) OutputSheet(onDismiss = { choosingOutput = false }, viewModel = outputViewModel)
     if (showingQueue) QueueSheet(onDismiss = { showingQueue = false })
 }
@@ -159,6 +171,10 @@ fun PlayerContent(
     onOutput: (() -> Unit)? = null,
     onNoticeSeen: () -> Unit = {},
     onQueue: (() -> Unit)? = null,
+    lyrics: List<String> = emptyList(),
+    lyricsShown: Boolean = false,
+    onLyrics: (Boolean) -> Unit = {},
+    onAddToPlaylist: ((String) -> Unit)? = null,
 ) {
     val reducedMotion = rememberReducedMotion()
     var scrubbing by remember { mutableStateOf<Float?>(null) }
@@ -166,6 +182,8 @@ fun PlayerContent(
     val hidden = surprise != null && !surprise.revealed
     val cardWouldNameHiddenAlbum = hidden
     val revealing = surprise != null && surprise.revealed && !surprise.revealSeen
+    val hasLyrics = lyrics.isNotEmpty() && !hidden && !revealing && sides.ended == null
+    val reading = hasLyrics && lyricsShown
     val view = LocalView.current
     val revealedAnnouncement = stringResource(R.string.mystery_revealed, state.title, state.artist)
     val announcement by rememberUpdatedState(revealedAnnouncement)
@@ -200,6 +218,9 @@ fun PlayerContent(
             NowPlayingTitle(state, sides.current)
             if (rating != null && !hidden) RatingBar(rating, onRate = controls::rate, onRetry = controls::retryRating)
         }
+    }
+    val page: @Composable (Modifier) -> Unit = { modifier ->
+        key(state.currentKey) { LyricsLines(lyrics, modifier.fillMaxWidth(), MaterialTheme.typography.titleLarge) }
     }
     val playback: @Composable () -> Unit = {
         surprise?.let {
@@ -301,6 +322,9 @@ fun PlayerContent(
                 onOutput = onOutput,
                 outputName = (output as? Output.OnSonos)?.group?.name ?: (output as? Output.Connecting)?.group?.name,
                 onQueue = onQueue.takeIf { state.hasMedia },
+                lyricsShown = lyricsShown.takeIf { hasLyrics },
+                onLyrics = { onLyrics(!lyricsShown) },
+                onAddToPlaylist = state.currentKey?.takeIf { state.hasMedia && !hidden }?.let { key -> onAddToPlaylist?.let { add -> { add(key) } } },
             )
             if (onOutput != null) OutputBanner(output, outputNotice, onOpen = onOutput, onNoticeSeen = onNoticeSeen)
             if (sideBySide) {
@@ -309,8 +333,12 @@ fun PlayerContent(
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Crossfade(sides.ended, Modifier.weight(1f), label = "side end") { end ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { cover(end, Modifier) }
+                    Crossfade(sides.ended to reading, Modifier.weight(1f), label = "side end or lyrics") { (end, read) ->
+                        if (read) {
+                            page(Modifier.fillMaxSize())
+                        } else {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { cover(end, Modifier) }
+                        }
                     }
                     Column(
                         Modifier.weight(1.2f).verticalScroll(rememberScrollState()),
@@ -322,14 +350,19 @@ fun PlayerContent(
                     }
                 }
             } else {
-                Crossfade(sides.ended, Modifier.weight(1f), label = "side end") { end ->
+                Crossfade(sides.ended to reading, Modifier.weight(1f), label = "side end or lyrics") { (end, read) ->
                     Column(
                         Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                     ) {
-                        cover(end, Modifier.weight(1f, fill = false))
-                        words(end)
+                        if (read) {
+                            NowPlayingTitle(state, sides.current)
+                            page(Modifier.weight(1f))
+                        } else {
+                            cover(end, Modifier.weight(1f, fill = false))
+                            words(end)
+                        }
                     }
                 }
                 playback()
@@ -404,12 +437,20 @@ fun PlayerHeader(
     /** The Sonos group the music plays on, or null on the phone. */
     outputName: String? = null,
     onQueue: (() -> Unit)? = null,
+    lyricsShown: Boolean? = null,
+    onLyrics: () -> Unit = {},
+    onAddToPlaylist: (() -> Unit)? = null,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = onClose) {
             Icon(Lucide.ChevronDown, stringResource(R.string.action_back))
         }
         Spacer(Modifier.weight(1f))
+        if (lyricsShown != null) {
+            IconButton(onClick = onLyrics, pressed = lyricsShown) {
+                Icon(Lucide.MicVocal, stringResource(if (lyricsShown) R.string.lyrics_hide else R.string.lyrics_show))
+            }
+        }
         if (onOutput != null) {
             IconButton(onClick = onOutput, pressed = if (outputName != null) true else null) {
                 Icon(
@@ -425,13 +466,14 @@ fun PlayerHeader(
         }
         if (startingRadio) {
             Spinner(Modifier.padding(14.dp).size(20.dp))
-        } else if (showRadio || onShareCard != null || onTogether != null) {
+        } else if (showRadio || onShareCard != null || onTogether != null || onAddToPlaylist != null) {
             PlayerMenu(
                 onRadio = onRadio.takeIf { showRadio },
                 radioEnabled = radioEnabled,
                 onShareCard = onShareCard,
                 onTogether = onTogether,
                 onSonos = outputName != null,
+                onAddToPlaylist = onAddToPlaylist,
             )
         }
     }
@@ -444,6 +486,7 @@ private fun PlayerMenu(
     onShareCard: (() -> Unit)?,
     onTogether: (() -> Unit)?,
     onSonos: Boolean,
+    onAddToPlaylist: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -462,6 +505,7 @@ private fun PlayerMenu(
                     },
                 )
             }
+            if (onAddToPlaylist != null) entry(R.string.playlist_add, Lucide.ListMusic, true, onAddToPlaylist)
             if (onRadio != null) entry(R.string.track_radio, Lucide.Radio, radioEnabled, onRadio)
             if (onShareCard != null) entry(R.string.share_card, Lucide.Share2, true, onShareCard)
             if (onTogether != null) {

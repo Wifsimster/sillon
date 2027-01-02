@@ -25,6 +25,7 @@ import ovh.battistella.sillon.data.session.SessionStore
 import ovh.battistella.sillon.data.settings.FiveStarsCache
 import ovh.battistella.sillon.data.settings.PlaybackStateStore
 import ovh.battistella.sillon.data.settings.SettingsStore
+import ovh.battistella.sillon.data.update.UpdateFeed
 import ovh.battistella.sillon.data.wear.SleeveWearCache
 import ovh.battistella.sillon.data.wear.SleeveWearRepository
 import ovh.battistella.sillon.desktop.discord.CoverLookup
@@ -46,7 +47,6 @@ import ovh.battistella.sillon.desktop.player.Playback
 import ovh.battistella.sillon.desktop.player.PlayerEngine
 import ovh.battistella.sillon.desktop.player.Waveforms
 import ovh.battistella.sillon.desktop.ui.screens.GenreLibrary
-import ovh.battistella.sillon.desktop.update.UpdateFeed
 import ovh.battistella.sillon.desktop.update.Updater
 import java.io.File
 import java.net.InetAddress
@@ -126,7 +126,12 @@ class AppGraph(val storage: DesktopStorage = DesktopStorage()) {
     val prefs = DesktopPrefs(storage)
 
     val updater = Updater(
-        feed = UpdateFeed(client, (System.getProperty("sillon.update.feed") ?: UpdateFeed.DEFAULT).toHttpUrl()),
+        feed = UpdateFeed(
+            client,
+            UpdateFeed.WINDOWS_INSTALLER,
+            UpdateFeed.WINDOWS_CHECKSUMS,
+            (System.getProperty("sillon.update.feed") ?: UpdateFeed.DEFAULT).toHttpUrl(),
+        ),
         client = client,
         prefs = prefs,
         currentVersion = runningVersion(),

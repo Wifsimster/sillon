@@ -63,6 +63,7 @@ import ovh.battistella.sillon.ui.kit.Lucide
 import ovh.battistella.sillon.ui.kit.ProgressRing
 import ovh.battistella.sillon.ui.kit.Toggle
 import ovh.battistella.sillon.ui.screens.player.rememberReducedMotion
+import ovh.battistella.sillon.ui.screens.playlist.PlaylistPicker
 import ovh.battistella.sillon.ui.screens.queue.QueueMenuAction
 import ovh.battistella.sillon.ui.screens.queue.QueuePlace
 import ovh.battistella.sillon.ui.screens.queue.TrackQueueMenu
@@ -121,7 +122,10 @@ fun TrackCollectionRoute(
     onListenBySideChange: ((Boolean) -> Unit)? = null,
     onShareCard: ((AlbumUi) -> Unit)? = null,
     record: Boolean = false,
+    onRemoveTrack: ((String) -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
+    var adding by remember { mutableStateOf<List<String>?>(null) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val nowPlaying by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val download by viewModel.downloadStatus.collectAsStateWithLifecycle()
@@ -151,14 +155,21 @@ fun TrackCollectionRoute(
             }
             if (state is Load.Ready) {
                 DownloadAction(download, onDownload = viewModel::download, onRemove = viewModel::removeDownload)
-                QueueMenuAction(onQueue = { place -> queueTracks(place) { viewModel.queueable(null) } })
+                QueueMenuAction(
+                    onQueue = { place -> queueTracks(place) { viewModel.queueable(null) } },
+                    onAddToPlaylist = { adding = ready?.value?.tracks.orEmpty().map { it.key } }.takeIf { ready?.value?.tracks.orEmpty().isNotEmpty() },
+                    onDeletePlaylist = onDelete,
+                )
             }
         },
         onPlayAgain = viewModel::play,
         onQueueTrack = { key, place -> queueTracks(place) { viewModel.queueable(key) } },
         order = order,
         onOrder = viewModel::setOrder,
+        onAddToPlaylist = { adding = listOf(it) },
+        onRemoveTrack = onRemoveTrack,
     )
+    adding?.let { PlaylistPicker(it, onDismiss = { adding = null }) }
 }
 
 @Composable
@@ -208,6 +219,8 @@ fun TrackCollectionScreen(
     order: TrackOrder? = null,
     onOrder: ((TrackOrder?) -> Unit)? = null,
     onPlayAgain: ((String, Int) -> Unit)? = null,
+    onAddToPlaylist: ((String) -> Unit)? = null,
+    onRemoveTrack: ((String) -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
@@ -280,7 +293,11 @@ fun TrackCollectionScreen(
                             )
                         }
                         if (onQueueTrack != null) {
-                            TrackQueueMenu(onQueue = { onQueueTrack(track.key, it) }) { openMenu -> row(openMenu) }
+                            TrackQueueMenu(
+                                onQueue = { onQueueTrack(track.key, it) },
+                                onAddToPlaylist = onAddToPlaylist?.let { add -> { add(track.key) } },
+                                onRemoveFromPlaylist = onRemoveTrack?.let { remove -> track.entryId?.let { entry -> { remove(entry) } } },
+                            ) { openMenu -> row(openMenu) }
                         } else {
                             row(null)
                         }

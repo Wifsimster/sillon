@@ -1,6 +1,6 @@
 # Privacy Policy — Sillon
 
-_Last updated: 2026-10-25_
+_Last updated: 2027-01-02_
 
 **Sillon** is a music player for Android that plays the library on your own
 Plex or Jellyfin server. This policy explains how the app handles your
@@ -20,7 +20,7 @@ personal data. We run no server that receives your data.**
 
 ## Network connections
 
-To play your music, the app connects directly and only to:
+The app connects directly and only to:
 
 1. **Your own media server** (Plex or Jellyfin), at the address you choose: to
    browse your library, stream and download tracks, read and set your star
@@ -37,17 +37,23 @@ To play your music, the app connects directly and only to:
    playing go to Discord, which shows them on your profile. Nothing about your
    server is sent. If you also turn on *Album covers on Discord*, the artist and
    album names are sent to **Apple's iTunes search** to find a public cover.
+5. **GitHub**, to ask whether a new version of Sillon is out and, when you
+   accept it (or automatically on Windows), to download it. The request says
+   nothing about you, your server or your music. *Settings → Updates* turns this
+   check off. Development builds and versions installed by Google Play never
+   make it.
 
 Your server's access token is sent only to your server (and plex.tv for Plex).
-Those services receive standard technical request data (such as your IP
+These services receive standard technical request data (such as your IP
 address) to answer. Their handling of data is governed by your server's
 settings and, for Plex, by Plex's own privacy policy.
 
 ## Permissions
 
-Sillon requests only what playback needs: network access, foreground media
+Sillon requests only what playback and its own updates need: network access, foreground media
 playback and background downloads, notifications for playback and downloads,
-wake lock, and Wi-Fi multicast to find Sonos speakers. None of them is used to
+wake lock, Wi-Fi multicast to find Sonos speakers, and installing packages, used
+only to open Android's installer on an update you asked for. None of them is used to
 collect personal data.
 
 ## Data retention and deletion
@@ -75,7 +81,7 @@ If this policy changes, the "Last updated" date above will be revised.
 
 # Politique de confidentialité — Sillon (Français)
 
-_Dernière mise à jour : 2026-10-25_
+_Dernière mise à jour : 2027-01-02_
 
 **Sillon** est un lecteur de musique pour Android qui lit la bibliothèque de
 votre propre serveur Plex ou Jellyfin. Version courte : **Sillon ne collecte,
@@ -95,7 +101,7 @@ serveur qui recevrait vos données.**
 
 ## Connexions réseau
 
-Pour lire votre musique, l'application se connecte directement et uniquement à :
+L'application se connecte directement et uniquement à :
 
 1. **Votre propre serveur** (Plex ou Jellyfin), à l'adresse que vous
    choisissez : parcourir la bibliothèque, lire et télécharger les titres, lire
@@ -107,6 +113,11 @@ Pour lire votre musique, l'application se connecte directement et uniquement à 
    utilisez : enceintes Sonos (trouvées par une recherche multicast Wi-Fi et
    pilotées sur votre réseau, sans compte ni cloud Sonos) et, sur Jellyfin, les
    autres téléphones avec qui vous écoutez ensemble, via votre serveur.
+4. **GitHub**, pour savoir si une nouvelle version de Sillon est sortie et, quand
+   vous l'acceptez (ou automatiquement sur Windows), pour la télécharger. La
+   requête ne dit rien de vous, de votre serveur ni de votre musique. *Réglages →
+   Mises à jour* désactive cette vérification. Les versions de développement et
+   celles installées par Google Play ne la font jamais.
 
 Le jeton d'accès n'est envoyé qu'à votre serveur (et à plex.tv pour Plex). Ces
 services reçoivent les données techniques de requête habituelles (comme votre
@@ -115,10 +126,11 @@ et, pour Plex, de la politique de confidentialité de Plex.
 
 ## Autorisations
 
-Sillon ne demande que ce qu'exige la lecture : accès réseau, lecture multimédia
+Sillon ne demande que ce qu'exigent la lecture et ses mises à jour : accès réseau, lecture multimédia
 au premier plan et téléchargements en arrière-plan, notifications de lecture et
-de téléchargement, wake lock et multicast Wi-Fi pour trouver les enceintes
-Sonos. Aucune n'est utilisée pour collecter des données personnelles.
+de téléchargement, wake lock, multicast Wi-Fi pour trouver les enceintes Sonos,
+et installation de paquets, utilisée uniquement pour ouvrir l'installateur
+d'Android sur une mise à jour que vous avez demandée. Aucune n'est utilisée pour collecter des données personnelles.
 
 ## Conservation et suppression
 

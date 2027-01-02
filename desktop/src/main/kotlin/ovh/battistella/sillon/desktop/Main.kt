@@ -38,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.skia.Image
 import ovh.battistella.sillon.data.settings.ThemePreferences
+import ovh.battistella.sillon.data.update.Versions
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.i18n.stringsFor
 import ovh.battistella.sillon.desktop.platform.DesktopPrefs
@@ -54,7 +55,6 @@ import ovh.battistella.sillon.desktop.ui.rememberAppState
 import ovh.battistella.sillon.desktop.ui.theme.Fraunces
 import ovh.battistella.sillon.desktop.ui.theme.SillonTheme
 import ovh.battistella.sillon.desktop.update.UpdateInstaller
-import ovh.battistella.sillon.desktop.update.Versions
 import ovh.battistella.sillon.ui.kit.Startup
 
 fun main(args: Array<String>) {

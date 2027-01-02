@@ -111,6 +111,12 @@ built: `sha256sum -c SHA256SUMS.txt`. Want the tip of `main`? The
 [*latest* pre-release](https://github.com/Wifsimster/sillon/releases/tag/latest)
 is rebuilt on every push.
 
+**Updates.** When a new version is out, a card on *Listen* offers it. *Update*
+downloads the APK from GitHub, checks it against the release's SHA-256 and opens
+Android's installer, which asks you to confirm (the first time, Android also asks
+you to let Sillon install apps). Nothing is downloaded until you ask.
+*Settings → Updates* turns the notice off, and the request to GitHub with it.
+
 ### On Windows (preview)
 
 👉 **[Download the installer](https://github.com/Wifsimster/sillon/releases/latest/download/Sillon-windows-x64.msi)**
@@ -148,6 +154,8 @@ cards, listening by side and the listening cache.
 | | |
 |---|---|
 | **Library** | Artists, albums, playlists; search as you type; choice of music library when the server has several |
+| **Playlists** | Add a track, an album or a whole playlist to one of yours or to a new one (from the album's menu, the player's menu, or a long press on a track); remove tracks; delete a playlist. Plex smart playlists fill themselves, so they can't be edited |
+| **Lyrics** | In the player, in place of the cover, when your server has them |
 | **Playback** | Background play, notification and lock-screen controls, Bluetooth and headset buttons, gapless albums, shuffle, repeat, loudness levelling (per track or album) |
 | **Sides** | *Listen by side*: an album played in order stops at the end of side A, like a record, until you flip it (in the app, the notification and Android Auto) |
 | **Ratings** | Star ratings on tracks, popularity bars (Last.fm listeners via Plex), *My 5 stars* one-tap mix (*My favourites* on Jellyfin) |
@@ -220,6 +228,7 @@ shared/src/main/kotlin/ovh/battistella/sillon/     Kotlin/JVM, no Android: used 
 ├─ data/wear/        Sleeve wear: play counts per album, levels, cache
 ├─ data/search/      Search engine over the known library, merged with the server's results
 ├─ data/activity/    Server activity: who plays what, the live feed, who was already announced
+├─ data/update/      Release feed, changelog, download and checksum of updates
 ├─ data/repository/  PlexRepository: what the UI asks for, from Plex or Jellyfin
 └─ data/storage/, data/network/, playback/cache/   What each platform provides
 
@@ -234,6 +243,7 @@ app/src/main/java/ovh/battistella/sillon/          Android
 ├─ playback/         Media3 service, Android Auto tree, radios, play reports
 ├─ together/         Listen together: clock sync, session, drift correction
 ├─ activity/         Server activity: the live watch, notifications, the periodic check
+├─ update/           New versions: the check, the download
 ├─ sonos/            Play on Sonos: SSDP discovery, UPnP/SOAP control, the Sonos player
 ├─ ui/               Compose screens, navigation, theme, components
 └─ di/               Hilt modules
@@ -242,7 +252,7 @@ desktop/src/main/kotlin/ovh/battistella/sillon/desktop/   Windows (Compose Multi
 ├─ player/           libmpv binding, the queue engine, play reports and resume
 ├─ platform/         Storage, network and the downloads file on a computer
 ├─ download/         Download queue
-├─ update/           Release feed, changelog, download and install of updates
+├─ update/           Updates in the background, and their installation
 ├─ i18n/             English and French
 └─ ui/               Screens, the player bar, the queue, theme
 ```
