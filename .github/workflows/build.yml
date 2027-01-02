@@ -122,7 +122,16 @@ jobs:
           else
             echo "No KEYSTORE_BASE64 secret set — AAB will be debug-signed (not store-ready)."
           fi
-          ./gradlew bundleRelease --stacktrace
+          ./gradlew bundleRelease -PplayBuild=true --stacktrace
+
+      - name: Check the AAB has no permission Google Play refuses
+        run: |
+          unzip -p app/build/outputs/bundle/release/app-release.aab base/manifest/AndroidManifest.xml > aab-manifest.pb
+          grep -aq "android.permission.INTERNET" aab-manifest.pb
+          if grep -aq "REQUEST_INSTALL_PACKAGES" aab-manifest.pb; then
+            echo "::error::REQUEST_INSTALL_PACKAGES is in the Google Play bundle"
+            exit 1
+          fi
 
       - name: Upload release AAB
         uses: actions/upload-artifact@v4
