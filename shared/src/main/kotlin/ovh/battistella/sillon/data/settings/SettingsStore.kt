@@ -122,6 +122,18 @@ class SettingsStore @Inject constructor(
         prefs.edit { it[SKIP_ONE_STAR] = value }
     }
 
+    val updateNotices: Flow<Boolean> = prefs.data.map { it[UPDATE_NOTICES] ?: true }
+
+    suspend fun setUpdateNotices(value: Boolean) {
+        prefs.edit { it[UPDATE_NOTICES] = value }
+    }
+
+    val dismissedUpdate: Flow<String?> = prefs.data.map { it[DISMISSED_UPDATE] }
+
+    suspend fun setDismissedUpdate(version: String?) {
+        prefs.edit { if (version == null) it.remove(DISMISSED_UPDATE) else it[DISMISSED_UPDATE] = version }
+    }
+
     val hiddenArtists: Flow<Set<String>> = prefs.data.map { it[HIDDEN_ARTISTS].orEmpty() }
 
     suspend fun setArtistHidden(name: String, hidden: Boolean) {
@@ -173,6 +185,8 @@ class SettingsStore @Inject constructor(
         val LISTENING_CACHE = booleanPreferencesKey("listening_cache")
         val LISTENING_CACHE_GB = intPreferencesKey("listening_cache_gb")
         val SKIP_ONE_STAR = booleanPreferencesKey("skip_one_star")
+        val UPDATE_NOTICES = booleanPreferencesKey("update_notices")
+        val DISMISSED_UPDATE = stringPreferencesKey("dismissed_update")
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
         const val SEARCHES_KEPT = 8
         val HIDDEN_ARTISTS = stringSetPreferencesKey("hidden_artists")

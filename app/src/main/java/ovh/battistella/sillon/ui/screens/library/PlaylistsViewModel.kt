@@ -10,7 +10,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -78,6 +80,31 @@ class PlaylistViewModel @Inject constructor(
     private val key: String = checkNotNull(savedStateHandle[Routes.ARG_KEY])
 
     override val sortList: String get() = "playlist_$key"
+
+    private val _problems = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val problems = _problems.asSharedFlow()
+
+    fun remove(entryId: String) = change {
+        repository.removeFromPlaylist(key, entryId)
+        dropEntry(entryId)
+    }
+
+    fun delete(onDeleted: () -> Unit) = change {
+        repository.deletePlaylist(key)
+        onDeleted()
+    }
+
+    private fun change(edit: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                edit()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _problems.tryEmit(R.string.playlist_failed)
+            }
+        }
+    }
 
     init {
         start()

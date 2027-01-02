@@ -113,6 +113,8 @@ private const val SONOS_ART_PX = 600
 
 private const val ACTIVITY_ART_PX = 300
 
+private const val PLAYLIST_BATCH = 50
+
 private val PLAYING_NOTIFICATION = Regex(""""type"\s*:\s*"playing"""")
 
 /** The transcode qualities the listening cache may hold, best first. */
@@ -525,6 +527,31 @@ class PlexRepository @Inject constructor(
         plex = { clientId, server -> api.playlistItems(clientId, server, ratingKey) },
         jellyfin = { deviceId, server -> jellyfin.playlistItems(server, deviceId, ratingKey) },
     )
+
+    suspend fun addToPlaylist(playlistKey: String, trackKeys: List<String>) {
+        val machineId = currentServer().machineId
+        trackKeys.chunked(PLAYLIST_BATCH).forEach { batch ->
+            onServer(
+                plex = { clientId, server -> api.addToPlaylist(clientId, server, machineId, playlistKey, batch.joinToString(",")) },
+                jellyfin = { deviceId, server -> jellyfin.addToPlaylist(server, deviceId, playlistKey, batch) },
+            )
+        }
+    }
+
+    suspend fun createPlaylist(title: String, trackKeys: List<String>) {
+        val machineId = currentServer().machineId
+        val (created, left) = onServer<Pair<String?, List<String>>>(
+            plex = { clientId, server ->
+                api.createPlaylist(clientId, server, machineId, title, trackKeys.take(PLAYLIST_BATCH).joinToString(",")) to
+                    trackKeys.drop(PLAYLIST_BATCH)
+            },
+            jellyfin = { deviceId, server ->
+                jellyfin.createPlaylist(server, deviceId, title, trackKeys)
+                null to emptyList()
+            },
+        )
+        if (left.isNotEmpty()) addToPlaylist(created ?: throw IOException("The new playlist has no key"), left)
+    }
 
     suspend fun removeFromPlaylist(playlistKey: String, entryId: String) = onServer(
         plex = { clientId, server -> api.removeFromPlaylist(clientId, server, playlistKey, entryId) },

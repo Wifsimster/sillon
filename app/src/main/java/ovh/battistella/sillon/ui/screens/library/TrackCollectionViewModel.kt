@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ovh.battistella.sillon.data.local.DownloadEntity
 import ovh.battistella.sillon.data.local.DownloadState
@@ -122,6 +123,17 @@ abstract class TrackCollectionViewModel(
                 Load.Ready(collection.ui)
             }.getOrElse { it.toFailed() }
         }
+    }
+
+    protected suspend fun dropEntry(entryId: String) {
+        val kept = tracks.value.filterNot { it.playlistEntryId == entryId }
+        tracks.value = kept
+        _state.update { now ->
+            if (now !is Load.Ready) return@update now
+            val rows = now.value.tracks.filterNot { it.entryId == entryId }.mapIndexed { i, row -> row.copy(number = i + 1) }
+            Load.Ready(now.value.copy(tracks = rows))
+        }
+        runCatching { repository.playable(kept) }.onSuccess { playable = it }
     }
 
     /** Plays from [trackKey] (or the top), in the order shown on screen when the list is sorted. */

@@ -5,7 +5,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -17,12 +16,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import ovh.battistella.sillon.data.update.Release
+import ovh.battistella.sillon.data.update.ReleaseFiles
+import ovh.battistella.sillon.data.update.UpdateFeed
+import ovh.battistella.sillon.data.update.Versions
 import ovh.battistella.sillon.desktop.platform.DesktopPrefs
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
-import kotlin.coroutines.coroutineContext
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -95,7 +95,6 @@ class UpdateInstaller(
     }
 
     companion object {
-        private const val BUFFER_SIZE = 64 * 1024
         const val LOG = "install.log"
         const val ANOTHER_INSTALL = 1618
         const val INSTALL_TRIES = 20
@@ -103,18 +102,7 @@ class UpdateInstaller(
 
         fun isWindows(): Boolean = System.getProperty("os.name").orEmpty().lowercase().contains("win")
 
-        fun sha256(file: File): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buffer = ByteArray(BUFFER_SIZE)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    digest.update(buffer, 0, read)
-                }
-            }
-            return digest.digest().joinToString("") { "%02x".format(it) }
-        }
+        fun sha256(file: File): String = ReleaseFiles.sha256(file)
 
         fun installScript(installer: File, log: File, executable: String?): String {
             val relaunch = executable?.takeIf {
@@ -280,11 +268,18 @@ class Updater(
         val before = _state.value
         val target = File(dir, "Sillon-${release.version}.msi")
         return try {
-            val expected = checksum(release)
+            val expected = ReleaseFiles.checksum(client, release, UpdateFeed.WINDOWS_INSTALLER)
             val have = withContext(Dispatchers.IO) { target.isFile && UpdateInstaller.sha256(target) == expected }
             if (!have) {
                 _state.value = UpdateState.Downloading(release, 0f, quiet)
-                fetch(release, target, quiet)
+                var shown = 0f
+                ReleaseFiles.download(client, release, target) { progress ->
+                    if (dropped == release.version) throw DroppedException()
+                    if (progress - shown >= PROGRESS_STEP) {
+                        shown = progress
+                        _state.value = UpdateState.Downloading(release, progress, quiet)
+                    }
+                }
                 if (withContext(Dispatchers.IO) { UpdateInstaller.sha256(target) } != expected) {
                     target.delete()
                     throw IOException("Checksum mismatch")
@@ -307,49 +302,6 @@ class Updater(
         }
     }
 
-    private suspend fun checksum(release: Release): String = withContext(Dispatchers.IO) {
-        val url = release.checksumUrl ?: throw IOException("No checksum")
-        client.newCall(Request.Builder().url(url).header("User-Agent", "Sillon").build()).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val line = response.body?.string().orEmpty().lines().firstOrNull { it.trim().endsWith(UpdateFeed.INSTALLER) }
-            line?.trim()?.substringBefore(' ')?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
-                ?: throw IOException("No checksum for the installer")
-        }
-    }
-
-    private suspend fun fetch(release: Release, target: File, quiet: Boolean) = withContext(Dispatchers.IO) {
-        val url = release.installerUrl ?: throw IOException("No installer")
-        dir.mkdirs()
-        val part = File(dir, target.name + ".part")
-        client.newCall(Request.Builder().url(url).header("User-Agent", "Sillon").build()).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val body = response.body ?: throw IOException("Empty body")
-            val total = body.contentLength().takeIf { it > 0 } ?: release.installerSize
-            var written = 0L
-            var shown = 0f
-            body.byteStream().use { input ->
-                part.outputStream().use { output ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        if (dropped == release.version) throw DroppedException()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        written += read
-                        val progress = if (total > 0) (written.toFloat() / total).coerceIn(0f, 1f) else 0f
-                        if (progress - shown >= PROGRESS_STEP) {
-                            shown = progress
-                            _state.value = UpdateState.Downloading(release, progress, quiet)
-                        }
-                    }
-                }
-            }
-        }
-        target.delete()
-        if (!part.renameTo(target)) throw IOException("Could not move ${part.name}")
-    }
-
     private class DroppedException : IOException("Skipped")
 
     fun install(): Boolean {
@@ -362,7 +314,6 @@ class Updater(
         const val CHECK_EVERY_MS = 6 * 60 * 60_000L
         const val RETRY_EVERY_MS = 10 * 60_000L
         const val RELEASE_PAGE = "https://github.com/Wifsimster/sillon/releases/tag/v"
-        private const val BUFFER_SIZE = 64 * 1024
         private const val PROGRESS_STEP = 0.02f
     }
 }

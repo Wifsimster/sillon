@@ -22,6 +22,7 @@ import ovh.battistella.sillon.ui.screens.listen.ListenRadiosViewModel
 import ovh.battistella.sillon.ui.screens.listen.ListenViewModel
 import ovh.battistella.sillon.ui.screens.listen.OfflineMusic
 import ovh.battistella.sillon.ui.screens.mystery.MysteryViewModel
+import ovh.battistella.sillon.ui.screens.queue.QueueEditViewModel
 
 /**
  * The Listen and Playlists view models, with synthetic data, already in a store: the screens and
@@ -79,6 +80,7 @@ internal class ListenFakes(
                 every { activity } returns MutableStateFlow(false)
             },
         )
+        seed(mockk<QueueEditViewModel>(relaxed = true) { every { canPlayNext } returns MutableStateFlow(true) })
     }
 
     @Composable

@@ -45,6 +45,7 @@ import ovh.battistella.sillon.data.plex.ServerKind
 import ovh.battistella.sillon.data.search.SearchKind
 import ovh.battistella.sillon.data.session.SelectedServer
 import ovh.battistella.sillon.data.session.SessionStore
+import ovh.battistella.sillon.data.update.Release
 import ovh.battistella.sillon.desktop.AppGraph
 import ovh.battistella.sillon.desktop.i18n.FrenchStrings
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
@@ -54,7 +55,6 @@ import ovh.battistella.sillon.desktop.player.PlayerEngine
 import ovh.battistella.sillon.desktop.ui.screens.SearchModel
 import ovh.battistella.sillon.desktop.ui.theme.Fraunces
 import ovh.battistella.sillon.desktop.ui.theme.SillonTheme
-import ovh.battistella.sillon.desktop.update.Release
 import ovh.battistella.sillon.desktop.update.UpdateState
 import ovh.battistella.sillon.playback.PlayableTrack
 import ovh.battistella.sillon.ui.kit.StartupFrame

@@ -57,10 +57,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ovh.battistella.sillon.data.update.Changelog
+import ovh.battistella.sillon.data.update.Release
 import ovh.battistella.sillon.desktop.i18n.LocalStrings
 import ovh.battistella.sillon.desktop.i18n.Strings
-import ovh.battistella.sillon.desktop.update.Changelog
-import ovh.battistella.sillon.desktop.update.Release
 import ovh.battistella.sillon.desktop.update.UpdateState
 import ovh.battistella.sillon.ui.kit.Button
 import ovh.battistella.sillon.ui.kit.ButtonVariant

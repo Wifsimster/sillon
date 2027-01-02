@@ -1,5 +1,6 @@
 package ovh.battistella.sillon.ui.screens.library
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -7,15 +8,24 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ovh.battistella.sillon.R
+import ovh.battistella.sillon.ui.components.Load
 import ovh.battistella.sillon.ui.components.LoadContent
 import ovh.battistella.sillon.ui.components.Message
+import ovh.battistella.sillon.ui.kit.Button
+import ovh.battistella.sillon.ui.kit.ButtonVariant
+import ovh.battistella.sillon.ui.kit.Dialog
 
 /** The playlists only. The one-tap tiles and the radios live on Listen. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,7 +69,29 @@ fun PlaylistScreen(
     contentPadding: PaddingValues,
     viewModel: PlaylistViewModel = hiltViewModel(),
 ) {
-    TrackCollectionRoute(viewModel, onBack, contentPadding)
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var deleting by remember { mutableStateOf(false) }
+    LaunchedEffect(viewModel) {
+        viewModel.problems.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    }
+    TrackCollectionRoute(
+        viewModel,
+        onBack,
+        contentPadding,
+        onRemoveTrack = viewModel::remove,
+        onDelete = { deleting = true },
+    )
+    if (deleting) {
+        DeletePlaylistDialog(
+            title = (state as? Load.Ready)?.value?.title.orEmpty(),
+            onDismiss = { deleting = false },
+            onDelete = {
+                deleting = false
+                viewModel.delete(onBack)
+            },
+        )
+    }
 }
 
 @Composable
@@ -69,4 +101,18 @@ fun FiveStarsScreen(
     viewModel: FiveStarsViewModel = hiltViewModel(),
 ) {
     TrackCollectionRoute(viewModel, onBack, contentPadding)
+}
+
+@Composable
+fun DeletePlaylistDialog(title: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    Dialog(
+        title = stringResource(R.string.playlist_delete_title),
+        onDismiss = onDismiss,
+        actions = {
+            Button(onClick = onDismiss, variant = ButtonVariant.OUTLINE) { Text(stringResource(R.string.together_cancel)) }
+            Button(onClick = onDelete, variant = ButtonVariant.DESTRUCTIVE) { Text(stringResource(R.string.playlist_delete_confirm)) }
+        },
+    ) {
+        Text(stringResource(R.string.playlist_delete_body, title))
+    }
 }

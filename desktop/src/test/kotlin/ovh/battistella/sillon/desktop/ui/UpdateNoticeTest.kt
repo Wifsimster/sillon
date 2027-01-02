@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import ovh.battistella.sillon.data.update.Release
 import ovh.battistella.sillon.desktop.i18n.EnglishStrings
 import ovh.battistella.sillon.desktop.ui.UpdateNotice.Kind
-import ovh.battistella.sillon.desktop.update.Release
 import ovh.battistella.sillon.desktop.update.UpdateState
 import java.io.File
 

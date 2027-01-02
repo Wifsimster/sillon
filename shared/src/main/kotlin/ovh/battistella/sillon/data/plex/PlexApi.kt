@@ -226,11 +226,13 @@ class PlexApi(
     suspend fun playlistItems(clientId: String, server: ServerEndpoint, ratingKey: String): List<PlexMetadata> =
         get(clientId, server, "playlists/$ratingKey/items").metadata
 
-    suspend fun createPlaylist(clientId: String, server: ServerEndpoint, machineId: String, title: String, itemKey: String) {
-        send(
+    suspend fun createPlaylist(clientId: String, server: ServerEndpoint, machineId: String, title: String, itemKey: String): String? {
+        val body = send(
             clientId, server, "POST", "playlists",
             "type" to "audio", "title" to title, "smart" to "0", "uri" to libraryUri(machineId, itemKey),
         )
+        return runCatching { PlexJson.decodeFromString(PlexResponse.serializer(), body) }.getOrNull()
+            ?.container?.metadata?.firstOrNull()?.ratingKey?.takeIf { it.isNotEmpty() }
     }
 
     suspend fun addToPlaylist(clientId: String, server: ServerEndpoint, machineId: String, playlistKey: String, itemKey: String) {
@@ -417,11 +419,11 @@ class PlexApi(
         method: String,
         path: String,
         vararg query: Pair<String, String>,
-    ) {
+    ): String {
         val url = server.uri.toHttpUrl().newBuilder().addPathSegments(path).apply {
             query.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()
-        client.fetch(Request.Builder().url(url).headers(clientId, server.token).method(method, FormBody.Builder().build()).build())
+        return client.fetch(Request.Builder().url(url).headers(clientId, server.token).method(method, FormBody.Builder().build()).build())
     }
 
     private fun Request.Builder.headers(clientId: String, token: String? = null): Request.Builder = apply {

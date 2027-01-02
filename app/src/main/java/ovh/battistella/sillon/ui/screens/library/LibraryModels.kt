@@ -21,6 +21,7 @@ data class TrackUi(
     override val popularity: Float? = null,
     val stars: Float? = null,
     override val plays: Int? = null,
+    val entryId: String? = null,
 ) : SortableTrack {
     override val sortStars: Float? get() = stars
 }
@@ -40,7 +41,7 @@ fun PlexMetadata.toTrackUi(
     number: Int?,
     artist: String?,
     popularity: Map<String, Float> = emptyMap(),
-) = TrackUi(ratingKey, number, title, artist, duration, popularity[ratingKey], stars, plays = viewCount)
+) = TrackUi(ratingKey, number, title, artist, duration, popularity[ratingKey], stars, plays = viewCount, entryId = playlistEntryId)
 
 internal const val TILE_ART_PX = 400
 internal const val HEADER_ART_PX = 900

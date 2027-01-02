@@ -109,12 +109,15 @@ data class PlexMetadata(
     val viewOffset: Long? = null,
     val sessionKey: String? = null,
     val playlistItemID: JsonPrimitive? = null,
+    val smart: JsonPrimitive? = null,
     @SerialName("User") val user: PlexSessionUser? = null,
     @SerialName("Player") val player: PlexPlayer? = null,
     @SerialName("Session") val session: PlexPlaySession? = null,
     @SerialName("TranscodeSession") val transcodeSession: JsonElement? = null,
 ) {
     val artwork: String? get() = thumb ?: composite ?: parentThumb ?: grandparentThumb
+
+    val isSmartPlaylist: Boolean get() = smart?.content == "1" || smart?.content == "true"
 
     val playlistEntryId: String? get() = playlistItemID?.content?.takeIf { it.isNotBlank() }
 
