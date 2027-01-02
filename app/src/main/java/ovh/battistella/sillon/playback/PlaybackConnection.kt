@@ -40,7 +40,6 @@ data class PlayerUiState(
     val artworkUri: String? = null,
     val albumKey: String? = null,
     val isPlaying: Boolean = false,
-    /** Asked to play, waiting for the music to load. */
     val isBuffering: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,

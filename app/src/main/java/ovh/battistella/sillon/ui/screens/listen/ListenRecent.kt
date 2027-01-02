@@ -39,7 +39,6 @@ import ovh.battistella.sillon.ui.screens.search.downloadedAlbums
 import java.io.File
 import javax.inject.Inject
 
-/** The albums played lately, the same as on the Search page. Offline, only the downloaded ones. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ListenRecentViewModel @Inject constructor(

@@ -23,7 +23,6 @@ import ovh.battistella.sillon.ui.kit.Spinner
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
-    /** [unreachable]: the server gave no answer at all, so the message would only be network jargon. */
     data class Failed(val message: String, val unreachable: Boolean = false) : Load<Nothing>
     data class Ready<T>(val value: T) : Load<T>
 }

@@ -262,7 +262,6 @@ private fun LibraryNavHost() {
                             },
                             recent = recentAlbums.takeIf { it.isNotEmpty() }?.let { albums ->
                                 {
-                                    // Without a connection the album page can't load: the downloaded copy opens instead.
                                     RecentSection(albums, onAlbum = { if (online) openAlbum(it) else navController.navigate(Routes.downloadedAlbum(it)) })
                                 }
                             },
@@ -343,7 +342,6 @@ private fun LibraryNavHost() {
                         ActivityScreen(onBack = back, contentPadding = bottom)
                     }
                     composable(Routes.PLAYER) {
-                        // The page opens under the player's place: back from it returns to the library, not to the player.
                         val leaveFor: (String) -> Unit = { route ->
                             navController.navigate(route) { popUpTo(Routes.PLAYER) { inclusive = true } }
                         }

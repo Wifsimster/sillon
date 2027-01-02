@@ -50,7 +50,6 @@ class PlayerViewModel @Inject constructor(
         RatingUi(key, ratings.book.starsOf(key, now.serverRating), ratings.book.sendState(key)?.takeIf { it != RatingSend.SENDING }, jellyfin)
     }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The page of the artist playing, once the server said which one it is. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val artistKey: StateFlow<String?> = state.map { now -> now.currentKey?.takeIf { it != MysteryMask.HIDDEN_KEY } }
         .distinctUntilChanged()

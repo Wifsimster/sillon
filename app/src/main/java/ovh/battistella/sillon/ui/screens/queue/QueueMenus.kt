@@ -64,7 +64,7 @@ fun QueueMenuAction(
     }
 }
 
-/** A track's menu, opened by its button or a long press on its row. */
+/** A track's menu, opened by a long press on its row. */
 @Composable
 fun TrackQueueMenu(
     onQueue: (QueuePlace) -> Unit,
@@ -77,7 +77,6 @@ fun TrackQueueMenu(
     var open by remember { mutableStateOf(false) }
     Box {
         row { open = true }
-        // Under the row's menu button rather than against the other edge of the screen.
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp)) {
             QueueMenu(
                 open,

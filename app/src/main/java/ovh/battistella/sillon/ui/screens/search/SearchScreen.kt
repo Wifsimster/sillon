@@ -72,7 +72,6 @@ fun SearchScreen(
     val order by viewModel.order.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
     val words = searchWords()
-    // The results scroll clear of the keyboard, which covers the bottom bar.
     val ime = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val bottom = maxOf(contentPadding.calculateBottomPadding(), ime)
 

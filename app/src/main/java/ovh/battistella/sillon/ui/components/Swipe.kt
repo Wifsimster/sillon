@@ -18,14 +18,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** [drag] goes on what the finger touches, [shift] on what follows it. */
 class Swipe(val drag: Modifier, val shift: Modifier)
 
-/**
- * A swipe that does something once it goes far or fast enough, then springs back. [onBackward] is
- * left or up, [onForward] right or down; a null side resists the finger. Every action also has a
- * button: a swipe is only the shorter way.
- */
 @Composable
 fun rememberSwipe(
     orientation: Orientation,
@@ -64,7 +58,6 @@ fun rememberSwipe(
     return Swipe(drag, shift)
 }
 
-/** -1 for a swipe left or up, 1 for right or down, 0 when it was let go too early or thrown back. */
 internal fun swipeSide(offset: Float, velocity: Float, distance: Float, fling: Float): Int = when {
     offset < 0 && velocity < fling && (offset <= -distance || velocity <= -fling) -> -1
     offset > 0 && velocity > -fling && (offset >= distance || velocity >= fling) -> 1

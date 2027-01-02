@@ -70,7 +70,6 @@ fun Item(
     description: (@Composable () -> Unit)? = null,
     media: (@Composable () -> Unit)? = null,
     actions: (@Composable () -> Unit)? = null,
-    /** Smaller when [actions] ends with an icon button, which brings its own margin. */
     endPadding: Dp = 16.dp,
 ) {
     val colors = MaterialTheme.colorScheme

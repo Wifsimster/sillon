@@ -15,17 +15,11 @@ import androidx.navigation.NavBackStackEntry
 
 private typealias Scope = AnimatedContentTransitionScope<NavBackStackEntry>
 
-/**
- * How pages follow each other: the player rises over the page and drops back, a page opened from
- * another comes from the side, and tabs, which are neighbours, only fade. With *Remove animations*
- * on, Compose makes all of them instant.
- */
 internal object Motion {
     private const val PLAYER_MS = 320
     private const val PAGE_MS = 240
     private const val FADE_MS = 160
 
-    /** The page under the player holds still until it is covered. */
     private val stay = fadeOut(tween(1, delayMillis = PLAYER_MS))
     private val tabs = setOf(Routes.LISTEN, Routes.PLAYLISTS, Routes.SEARCH)
 

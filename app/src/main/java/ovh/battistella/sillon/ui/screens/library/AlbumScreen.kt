@@ -345,7 +345,6 @@ fun TrackRow(
     muted: Boolean = false,
     skipped: Boolean = false,
     onLongClick: (() -> Unit)? = null,
-    /** Shows the track's menu button; the long press stays as the shorter way. */
     onMenu: (() -> Unit)? = null,
 ) {
     val skippedLabel = stringResource(R.string.track_skipped)

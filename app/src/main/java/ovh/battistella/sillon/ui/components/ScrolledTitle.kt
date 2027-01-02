@@ -8,7 +8,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextOverflow
 
-/** The page's name in the top bar, once the large one has scrolled away. */
 @Composable
 fun ScrolledTitle(text: String, shown: Boolean) {
     AnimatedVisibility(shown, enter = fadeIn(), exit = fadeOut()) {

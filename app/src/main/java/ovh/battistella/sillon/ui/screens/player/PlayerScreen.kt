@@ -412,7 +412,6 @@ private fun NowPlayingTitle(state: PlayerUiState, side: String?, onArtist: (() -
     }
 }
 
-/** The artist or the album of the track: a press opens its page, when it has one. */
 @Composable
 private fun Byline(text: String, style: TextStyle, color: Color, label: String, onClick: (() -> Unit)?) {
     Text(

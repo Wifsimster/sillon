@@ -59,7 +59,6 @@ fun ListenScreen(
     mystery: MysteryViewModel = hiltViewModel(),
     radios: ListenRadiosViewModel = hiltViewModel(),
     update: (@Composable () -> Unit)? = null,
-    /** The albums played lately; the app passes [RecentSection]. */
     recent: (@Composable () -> Unit)? = null,
 ) {
     val online by viewModel.online.collectAsStateWithLifecycle()

@@ -20,7 +20,6 @@ import ovh.battistella.sillon.playback.PlayerUiState
 import ovh.battistella.sillon.ui.kit.Lucide
 import ovh.battistella.sillon.ui.kit.Spinner
 
-/** What the play button shows. A track that loads can be paused; the spinner waits, so a quick start doesn't flash. */
 @Composable
 fun PlayPauseIcon(state: PlayerUiState, size: Dp = 20.dp) {
     var slow by remember { mutableStateOf(false) }

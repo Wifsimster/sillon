@@ -16,7 +16,6 @@ fun formatDuration(ms: Long): String {
     }
 }
 
-/** How long a whole album or playlist plays, or null when its tracks don't say. */
 @Composable
 fun totalLength(ms: Long): String? {
     val minutes = (ms + 30_000) / 60_000

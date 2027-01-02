@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import ovh.battistella.sillon.R
 
-/** The outline of a page that loads, where its content will be, so nothing jumps when it arrives. */
 @Composable
 private fun Bone(modifier: Modifier, shape: Shape = MaterialTheme.shapes.extraSmall) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant))

@@ -30,7 +30,6 @@ data class AlbumUi(
     val artworkUrl: String?,
     val tracks: List<TrackUi>,
     val sides: List<Side> = emptyList(),
-    /** The page of [artist], when there is one to open. */
     val artistKey: String? = null,
 )
 
