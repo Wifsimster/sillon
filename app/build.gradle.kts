@@ -19,6 +19,8 @@ fun signingValue(propKey: String, envKey: String): String? =
 val releaseStoreFile: String? = signingValue("storeFile", "KEYSTORE_FILE")
 val hasReleaseSigning: Boolean = releaseStoreFile != null
 
+val playBuild: Boolean = providers.gradleProperty("playBuild").orNull == "true"
+
 val appVersionName: String = (project.findProperty("VERSION_NAME") as String?) ?: "0.0.0"
 val appVersionCode: Int = appVersionName.substringBefore("-").split(".").let { parts ->
     val major = parts.getOrNull(0)?.toIntOrNull() ?: 0
@@ -38,6 +40,7 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         vectorDrawables { useSupportLibrary = true }
+        buildConfigField("boolean", "PLAY_BUILD", playBuild.toString())
     }
 
     signingConfigs {
@@ -87,6 +90,7 @@ android {
     androidResources {
         generateLocaleConfig = true
     }
+    if (playBuild) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     sourceSets.getByName("main").java.srcDir(rootProject.file("ui-kit/src/main/kotlin"))
     buildFeatures {
         compose = true

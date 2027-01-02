@@ -30,7 +30,7 @@ object UpdateModule {
         settings = settings,
         dir = File(context.cacheDir, AppUpdater.DIR),
         currentVersion = BuildConfig.VERSION_NAME,
-        fromStore = installer(context) == PLAY_STORE,
+        fromStore = BuildConfig.PLAY_BUILD || installer(context) == PLAY_STORE,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )
 
